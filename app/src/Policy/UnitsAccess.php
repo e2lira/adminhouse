@@ -5,7 +5,6 @@ namespace App\Policy;
 
 use App\Model\Entity\Development;
 use Authorization\IdentityInterface;
-use Cake\Datasource\EntityInterface;
 
 /**
  * The rules shared by the unit and section policies: reading follows `units.view`, writing follows `units.manage`
@@ -38,17 +37,5 @@ class UnitsAccess extends DomainAccess
     protected function mayWriteIn(IdentityInterface $user, Development $development): bool
     {
         return $this->developments->canManageUnits($user, $development);
-    }
-
-    /**
-     * The development a row is judged by: the stored one for a row read from the database (a changed value in memory
-     * must not change the decision), the current one for a row not yet saved.
-     *
-     * @param \Cake\Datasource\EntityInterface $row Unit or section.
-     * @return mixed
-     */
-    public function developmentOf(EntityInterface $row): mixed
-    {
-        return $row->isNew() ? $row->get('development_id') : $row->getOriginal('development_id');
     }
 }
