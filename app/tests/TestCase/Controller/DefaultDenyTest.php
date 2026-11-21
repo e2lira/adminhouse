@@ -213,6 +213,7 @@ class DefaultDenyTest extends DatabaseTestCase
         $this->walkUnitRoutes([
             'index GET' => 200, 'view GET' => 200, 'add GET' => 200, 'add POST' => 200, 'edit GET' => 200,
             'edit POST' => 302, 'activate POST' => 302, 'deactivate POST' => 302, 'addSection POST' => 302,
+            'payer POST' => 302,
         ], fn(int $dev) => $this->assignRole($user, 'data_entry', $dev));
     }
 
@@ -223,6 +224,7 @@ class DefaultDenyTest extends DatabaseTestCase
         $this->walkUnitRoutes([
             'index GET' => 200, 'view GET' => 200, 'add GET' => 403, 'add POST' => 403, 'edit GET' => 403,
             'edit POST' => 403, 'activate POST' => 403, 'deactivate POST' => 403, 'addSection POST' => 403,
+            'payer POST' => 403,
         ], fn(int $dev) => $this->assignRole($user, 'accountant', $dev));
     }
 
@@ -232,7 +234,7 @@ class DefaultDenyTest extends DatabaseTestCase
 
         $this->walkUnitRoutes(array_fill_keys([
             'index GET', 'view GET', 'add GET', 'add POST', 'edit GET', 'edit POST', 'activate POST',
-            'deactivate POST', 'addSection POST',
+            'deactivate POST', 'addSection POST', 'payer POST',
         ], 403), fn(int $dev) => $this->assignRole($user, 'resident', $dev));
     }
 
@@ -244,7 +246,7 @@ class DefaultDenyTest extends DatabaseTestCase
 
         $this->walkUnitRoutes(array_fill_keys([
             'index GET', 'view GET', 'add GET', 'add POST', 'edit GET', 'edit POST', 'activate POST',
-            'deactivate POST', 'addSection POST',
+            'deactivate POST', 'addSection POST', 'payer POST',
         ], 404), fn(int $dev) => null);
     }
 
@@ -254,7 +256,7 @@ class DefaultDenyTest extends DatabaseTestCase
 
         $this->walkUnitRoutes(array_fill_keys([
             'index GET', 'view GET', 'add GET', 'add POST', 'edit GET', 'edit POST', 'activate POST',
-            'deactivate POST', 'addSection POST',
+            'deactivate POST', 'addSection POST', 'payer POST',
         ], 403), fn(int $dev) => null);
     }
 
@@ -266,6 +268,7 @@ class DefaultDenyTest extends DatabaseTestCase
         $this->walkUnitRoutes([
             'index GET' => 200, 'view GET' => 200, 'add GET' => 200, 'add POST' => 200, 'edit GET' => 200,
             'edit POST' => 302, 'activate POST' => 302, 'deactivate POST' => 302, 'addSection POST' => 302,
+            'payer POST' => 302,
         ], fn(int $dev) => null);
     }
 
@@ -456,5 +459,162 @@ class DefaultDenyTest extends DatabaseTestCase
         $this->assertArrayHasKey('index POST', $statuses);
         $this->assertArrayHasKey('add DELETE', $statuses);
         $this->assertArrayHasKey('edit PUT', $statuses);
+    }
+
+    /**
+     * Walk every routed Occupancies action with a fresh development, unit and occupancy per request, and check the
+     * exact status.
+     *
+     * @param array<string, int> $expected Status per `action METHOD`.
+     * @param callable(int): void $prepare Called with each fresh development id before its request.
+     * @return void
+     */
+    private function walkOccupancyRoutes(array $expected, callable $prepare): void
+    {
+        $debug = Configure::read('debug');
+        Configure::write('debug', false);
+        $walked = [];
+        try {
+            foreach (Router::routes() as $route) {
+                if (($route->defaults['controller'] ?? null) !== 'Occupancies') {
+                    continue;
+                }
+                foreach ((array)($route->defaults['_method'] ?? ['GET']) as $method) {
+                    $key = $route->defaults['action'] . ' ' . $method;
+                    [$dev, $unit, $occupancy] = $this->seedOccupancyIn('Walk ' . count($walked));
+                    $prepare($dev);
+                    $url = str_replace(
+                        ['{developmentId}', '{unitId}', '{id}'],
+                        [(string)$dev, (string)$unit, (string)$occupancy],
+                        $route->template,
+                    );
+                    $method === 'POST' ? $this->post($url, []) : $this->get($url);
+                    $walked[$key] = $this->_response->getStatusCode();
+                }
+            }
+        } finally {
+            Configure::write('debug', $debug);
+        }
+
+        ksort($walked);
+        ksort($expected);
+        $this->assertSame($expected, $walked);
+    }
+
+    /**
+     * @param string $name Development name.
+     * @return array{int, int, int} Development, unit and open occupancy ids.
+     */
+    private function seedOccupancyIn(string $name): array
+    {
+        $dev = $this->createDevelopment($name);
+        $unit = $this->seedUnit($dev, null, '1');
+        $person = $this->createPerson('Persona ' . $name, [$dev]);
+        $this->db()->execute(
+            "INSERT INTO occupancies (development_id, unit_id, person_id, role, starts_on, created, modified)
+             VALUES (?, ?, ?, 'tenant', '2026-01-01', NOW(), NOW())",
+            [$dev, $unit, $person],
+        );
+
+        return [$dev, $unit, (int)$this->db()->execute('SELECT max(id) FROM occupancies')->fetch()[0]];
+    }
+
+    public function testEveryRoutedOccupancyActionAnswersWritersWithItsExactStatus(): void
+    {
+        $user = $this->signInAs('ann');
+
+        $this->walkOccupancyRoutes(
+            ['add GET' => 200, 'add POST' => 200, 'end POST' => 302],
+            fn(int $dev) => $this->assignRole($user, 'data_entry', $dev),
+        );
+    }
+
+    public function testEveryRoutedOccupancyActionRefusesAReader(): void
+    {
+        $user = $this->signInAs('ann');
+
+        $this->walkOccupancyRoutes(
+            array_fill_keys(['add GET', 'add POST', 'end POST'], 403),
+            fn(int $dev) => $this->assignRole($user, 'accountant', $dev),
+        );
+    }
+
+    public function testEveryRoutedOccupancyActionRefusesAResident(): void
+    {
+        $user = $this->signInAs('ann');
+
+        $this->walkOccupancyRoutes(
+            array_fill_keys(['add GET', 'add POST', 'end POST'], 403),
+            fn(int $dev) => $this->assignRole($user, 'resident', $dev),
+        );
+    }
+
+    public function testEveryRoutedOccupancyActionAnswers404ToAnAdministratorOfAnotherDevelopment(): void
+    {
+        $user = $this->signInAs('ann');
+        $other = $this->createDevelopment('Other');
+        $this->assignRole($user, 'administrator', $other);
+
+        $this->walkOccupancyRoutes(array_fill_keys(['add GET', 'add POST', 'end POST'], 404), fn(int $dev) => null);
+    }
+
+    public function testEveryRoutedOccupancyActionRefusesAUserWithNoAssignment(): void
+    {
+        $this->signInAs('ann');
+
+        $this->walkOccupancyRoutes(array_fill_keys(['add GET', 'add POST', 'end POST'], 403), fn(int $dev) => null);
+    }
+
+    public function testEveryRoutedOccupancyActionAnswersTheSuperAdministratorWithItsExactStatus(): void
+    {
+        $root = $this->signInAs('root');
+        $this->assignRole($root, 'super_administrator', null);
+
+        $this->walkOccupancyRoutes(['add GET' => 200, 'add POST' => 200, 'end POST' => 302], fn(int $dev) => null);
+    }
+
+    /**
+     * Every occupancy route refused for the method it does not accept, as an administrator who could use the right one:
+     * the exact status, and no state changed (a GET must never create or end anything).
+     */
+    public function testEveryOccupancyRouteRefusesTheMethodItDoesNotAccept(): void
+    {
+        $user = $this->signInAs('ann');
+        $debug = Configure::read('debug');
+        Configure::write('debug', false);
+        $statuses = [];
+        try {
+            foreach (Router::routes() as $route) {
+                if (($route->defaults['controller'] ?? null) !== 'Occupancies') {
+                    continue;
+                }
+                $accepted = (array)($route->defaults['_method'] ?? ['GET']);
+                foreach (array_diff(['GET', 'POST', 'PUT', 'PATCH', 'DELETE'], $accepted) as $method) {
+                    [$dev, $unit, $occupancy] = $this->seedOccupancyIn('Opposite ' . count($statuses));
+                    $this->assignRole($user, 'administrator', $dev);
+                    $url = str_replace(
+                        ['{developmentId}', '{unitId}', '{id}'],
+                        [(string)$dev, (string)$unit, (string)$occupancy],
+                        $route->template,
+                    );
+                    $this->_sendRequest($url, $method, ['ends_on' => '2026-09-01']);
+                    $statuses[$route->defaults['action'] . ' ' . $method] = $this->_response->getStatusCode();
+                    $this->assertSame(
+                        [[null, 1]],
+                        $this->db()->execute(
+                            'SELECT ends_on, COUNT(*) FROM occupancies WHERE development_id = ? GROUP BY ends_on',
+                            [$dev],
+                        )->fetchAll(),
+                    );
+                }
+            }
+        } finally {
+            Configure::write('debug', $debug);
+        }
+
+        $this->assertNotEmpty($statuses);
+        $this->assertSame([404], array_values(array_unique($statuses)), json_encode($statuses));
+        $this->assertArrayHasKey('end GET', $statuses);
+        $this->assertArrayHasKey('add DELETE', $statuses);
     }
 }

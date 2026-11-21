@@ -17,6 +17,13 @@ use Authorization\IdentityInterface;
 class OccupanciesAccess extends DomainAccess
 {
     /**
+     * The permissions that must both be held, in a development, to read its occupancies.
+     *
+     * @var list<string>
+     */
+    public const READ_CODES = [PeopleAccess::VIEW, UnitsAccess::VIEW];
+
+    /**
      * @inheritDoc
      */
     protected function viewCode(): string
@@ -45,8 +52,12 @@ class OccupanciesAccess extends DomainAccess
      */
     public function viewScope(IdentityInterface $user): DevelopmentScope
     {
-        return parent::viewScope($user)
-            ->intersect($this->access->allowedFor((int)$user->getIdentifier(), UnitsAccess::VIEW));
+        $scope = DevelopmentScope::all();
+        foreach (self::READ_CODES as $code) {
+            $scope = $scope->intersect($this->access->allowedFor((int)$user->getIdentifier(), $code));
+        }
+
+        return $scope;
     }
 
     /**

@@ -361,6 +361,25 @@ class OccupanciesTableTest extends DatabaseTestCase
         $this->assertSame([], $tenant->getErrors());
     }
 
+    public function testASaveScopeThatDoesNotReachTheDevelopmentIsAViolationAndStoresNothing(): void
+    {
+        $this->actAsSuperAdministrator();
+        $occupancy = $this->occupancies->newEntity($this->payload());
+        $occupancy->unit_id = $this->unitA;
+
+        try {
+            $this->occupancies->save($occupancy, [
+                'developmentScope' => DevelopmentScope::only([$this->devB]),
+                'developmentId' => $this->devA,
+            ]);
+            $this->fail('Expected a violation.');
+        } catch (DevelopmentScopeViolation) {
+            $this->addToAssertionCount(1);
+        }
+
+        $this->assertSame(0, $this->storedCount());
+    }
+
     public function testAnArchivedDevelopmentTakesNoOccupancyNotEvenFromTheSuperAdministrator(): void
     {
         $this->db()->execute('UPDATE developments SET archived_at = NOW() WHERE id = ?', [$this->devA]);

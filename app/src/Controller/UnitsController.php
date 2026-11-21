@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
+use App\Authorization\DevelopmentScope;
+use App\Clock\BusinessClock;
 use App\Model\Entity\Development;
 use App\Model\Entity\Section;
 use App\Model\Entity\Unit;
@@ -15,7 +17,8 @@ use Cake\ORM\Table;
 
 /**
  * Units of a development and the sections that group them (created inline): list, open, add, edit, deactivate and
- * reactivate. There is no delete: a unit is deactivated, and no route reaches a section beyond creating it.
+ * reactivate, and the payer of a unit. There is no delete: a unit is deactivated, and no route reaches a section beyond
+ * creating it.
  *
  * Every action first resolves the development named in the URL under the scope the action needs, so a development
  * outside it answers the same bare 404 as one that does not exist (AC-MD-1): `units.view` to read, `units.manage` to
@@ -35,6 +38,8 @@ class UnitsController extends AppController
     private const DUPLICATE = 'Ya existe una unidad con ese valor de «{number}» para el mismo valor de '
         . '«{section}» (o sin él).';
     private const ARCHIVED = 'El desarrollo está archivado: no se pueden guardar cambios.';
+    private const PAYERS = ['owner' => 'Propietario', 'tenant' => 'Inquilino'];
+    private const NO_PAYER_CHANGE = 'No se pudo cambiar el pagador de esta unidad.';
 
     /**
      * Spanish copy for the field errors, by field and rule (the model keeps its messages in English). `{number}` and
@@ -104,11 +109,16 @@ class UnitsController extends AppController
             'sortableFields' => ['Sections.name', 'Units.number', 'Units.type'],
         ]);
 
+        $occupancyScope = $this->occupancyScope($development);
+
         $this->set([
             'development' => $development,
             'units' => $units,
             'canManage' => $this->canWriteIn($development),
             'types' => self::TYPES,
+            // The flag needs occupancies to be readable; without that nothing is flagged, not even a false "no payer".
+            'showPayer' => !$occupancyScope->isEmpty(),
+            'withoutPayer' => $this->withoutPayer($units, $occupancyScope),
         ]);
     }
 
@@ -128,7 +138,12 @@ class UnitsController extends AppController
             'unit' => $unit,
             'canManage' => $this->canWriteIn($development),
             'types' => self::TYPES,
-        ]);
+            'payers' => self::PAYERS,
+            'canChangePayer' => $this->Authorization->can($unit, 'changePayer'),
+            'canManageOccupancies' => $this->canManageOccupanciesIn($development),
+            'history' => $this->payerHistory($development, $unit),
+            'today' => (new BusinessClock())->today(),
+        ] + $this->occupancyData($development, $unit));
     }
 
     /**
@@ -177,6 +192,44 @@ class UnitsController extends AppController
         }
 
         return $this->showForm($development, $unit, 'Editar unidad');
+    }
+
+    /**
+     * Change the payer role of a unit, through `unit_set_payer` only (the runtime role cannot write `units.payer`).
+     * The entity policy runs BEFORE the function: the function does not narrow the super-administrator, so the policy is
+     * what refuses an archived development for everyone. Not being allowed, a missing unit and a unit of another
+     * development are one answer at the database, and none of them is told apart here.
+     *
+     * @param string|int $developmentId Development id from the URL.
+     * @param string|int $id Unit id from the URL.
+     * @return \Cake\Http\Response
+     */
+    public function payer(int|string $developmentId, int|string $id): Response
+    {
+        $this->request->allowMethod(['post']);
+        $development = $this->readableDevelopment($developmentId);
+        $unit = $this->unitOf($development, $id);
+        $this->Authorization->authorize($unit, 'changePayer');
+
+        $payer = $this->request->getData('payer');
+        try {
+            $changed = is_string($payer) && $this->Units->setPayer(
+                $unit,
+                $payer,
+                $this->DevelopmentScope->for(DevelopmentPolicy::OCCUPANCIES_MANAGE),
+            );
+        } catch (DevelopmentScopeViolation) {
+            $this->Flash->error(self::NO_PAYER_CHANGE);
+
+            return $this->redirect($this->indexUrl($development) . '/' . (int)$unit->id);
+        }
+        if ($changed) {
+            $this->Flash->success('Pagador actualizado.');
+        } else {
+            $this->Flash->error('Elige un pagador válido: propietario o inquilino.');
+        }
+
+        return $this->redirect($this->indexUrl($development) . '/' . (int)$unit->id);
     }
 
     /**
@@ -398,6 +451,113 @@ class UnitsController extends AppController
         }
 
         return $section->getErrors() === [] ? 'inténtalo de nuevo.' : 'escribe un nombre.';
+    }
+
+    /**
+     * The ids of the listed units that have no payer, as keys. Only developments where occupancies are readable can
+     * flag a unit (the finder enforces it), so a user who cannot read them gets an empty answer, not a false flag.
+     *
+     * @param iterable<\App\Model\Entity\Unit> $units Units of the page.
+     * @param \App\Authorization\DevelopmentScope $occupancyScope Where occupancies are readable.
+     * @return array<int, true>
+     */
+    private function withoutPayer(iterable $units, DevelopmentScope $occupancyScope): array
+    {
+        $ids = array_map(fn(Unit $unit): int => (int)$unit->id, iterator_to_array($units, false));
+        if ($ids === [] || $occupancyScope->isEmpty()) {
+            return [];
+        }
+        $found = $this->Units
+            ->find(
+                'withoutPayer',
+                occupancyScope: $occupancyScope,
+                developmentScope: $this->DevelopmentScope->for(UnitsAccess::VIEW),
+            )
+            ->select(['Units.id'])
+            ->where(['Units.id IN' => $ids])
+            ->all()
+            ->extract('id')
+            ->toList();
+
+        return array_fill_keys($found, true);
+    }
+
+    /**
+     * The payer changes of the unit, newest first; they follow `units.view` (design A6).
+     *
+     * @param \App\Model\Entity\Development $development Development of the URL.
+     * @param \App\Model\Entity\Unit $unit Unit of the URL.
+     * @return list<\Cake\Datasource\EntityInterface>
+     */
+    private function payerHistory(Development $development, Unit $unit): array
+    {
+        $scope = DevelopmentScope::only([(int)$development->id])
+            ->intersect($this->DevelopmentScope->for(UnitsAccess::VIEW));
+
+        return $this->fetchTable('UnitPayerChanges')
+            ->find('forUnit', unitId: (int)$unit->id, developmentScope: $scope)
+            ->all()
+            ->toList();
+    }
+
+    /**
+     * The occupancies of the unit, the names of their people and the responsible person, for a user who reads
+     * occupancies here (both `units.view` and `people.view`); nothing at all for anyone else.
+     *
+     * @param \App\Model\Entity\Development $development Development of the URL.
+     * @param \App\Model\Entity\Unit $unit Unit of the URL.
+     * @return array<string, mixed>
+     */
+    private function occupancyData(Development $development, Unit $unit): array
+    {
+        $scope = $this->occupancyScope($development);
+        if ($scope->isEmpty()) {
+            return ['readsOccupancies' => false, 'occupancies' => [], 'people' => [], 'responsible' => null];
+        }
+        $occupancies = $this->fetchTable('Occupancies');
+        $mine = ['Occupancies.unit_id' => $unit->id, 'Occupancies.development_id' => $development->id];
+        $all = $occupancies->find('all', developmentScope: $scope)
+            ->where($mine)
+            ->orderBy(['Occupancies.starts_on' => 'DESC', 'Occupancies.id' => 'DESC'])
+            ->all()
+            ->toList();
+        $currentIds = $occupancies->find('current', developmentScope: $scope)
+            ->select(['Occupancies.id'])
+            ->where($mine)
+            ->all()
+            ->extract('id')
+            ->toList();
+        $personIds = array_values(array_unique(array_map(fn($row): int => (int)$row->person_id, $all)));
+        $people = $personIds === [] ? [] : $this->fetchTable('People')
+            ->find('all', developmentScope: $scope)
+            ->select(['People.id', 'People.name'])
+            ->where(['People.id IN' => $personIds])
+            ->all()
+            ->combine('id', 'name')
+            ->toArray();
+
+        return [
+            'readsOccupancies' => true,
+            'occupancies' => $all,
+            'people' => $people,
+            'responsible' => $unit->responsibleAmong(
+                array_filter($all, fn($row): bool => in_array($row->id, $currentIds, true)),
+            ),
+        ];
+    }
+
+    /**
+     * Whether the user may add occupancies here (to show or hide the link); the policy decides.
+     *
+     * @param \App\Model\Entity\Development $development Development of the URL.
+     * @return bool
+     */
+    private function canManageOccupanciesIn(Development $development): bool
+    {
+        $probe = $this->fetchTable('Occupancies')->newEmptyEntity();
+        $probe->development_id = (int)$development->id;
+
+        return $this->Authorization->can($probe, 'add');
     }
 
     /**

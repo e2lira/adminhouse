@@ -3,7 +3,9 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
+use App\Authorization\DevelopmentScope;
 use App\Model\Entity\Development;
+use App\Policy\OccupanciesAccess;
 
 /**
  * For the controllers of the records inside a development (units, people): the development named in the URL, resolved
@@ -33,5 +35,23 @@ trait ResolvesDevelopmentTrait
             ])
             ->where(['Developments.id' => $id])
             ->firstOrFail();
+    }
+
+    /**
+     * Where the user may read occupancies, and the names of the people in them, inside the development of the URL:
+     * only where they hold BOTH `units.view` and `people.view` (design A7). Empty otherwise, and then nothing about
+     * occupancies is shown and no "no payer" flag is raised (reading none must never look like having none).
+     *
+     * @param \App\Model\Entity\Development $development Development of the URL.
+     * @return \App\Authorization\DevelopmentScope
+     */
+    private function occupancyScope(Development $development): DevelopmentScope
+    {
+        $scope = DevelopmentScope::only([(int)$development->id]);
+        foreach (OccupanciesAccess::READ_CODES as $code) {
+            $scope = $scope->intersect($this->DevelopmentScope->for($code));
+        }
+
+        return $scope;
     }
 }

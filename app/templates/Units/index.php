@@ -5,6 +5,8 @@
  * @var iterable<\App\Model\Entity\Unit> $units
  * @var bool $canManage
  * @var array<string, string> $types
+ * @var bool $showPayer
+ * @var array<int, true> $withoutPayer
  */
 $this->assign('title', 'Unidades');
 $this->loadHelper('Paginator');
@@ -30,6 +32,9 @@ $base = '/developments/' . (int)$development->id . '/units';
             <th><?= h($development->number_label) ?></th>
             <th>Tipo</th>
             <th>Estado</th>
+            <?php if ($showPayer) : ?>
+            <th>Pagador</th>
+            <?php endif; ?>
             <th></th>
         </tr>
     </thead>
@@ -41,6 +46,9 @@ $base = '/developments/' . (int)$development->id . '/units';
             <td><a href="<?= h($this->Url->build($unitUrl)) ?>"><?= h($unit->number) ?></a></td>
             <td><?= h($types[$unit->type] ?? $unit->type) ?></td>
             <td><?= $unit->is_active ? 'Activa' : 'Inactiva' ?></td>
+            <?php if ($showPayer) : ?>
+            <td><?= isset($withoutPayer[(int)$unit->id]) ? 'Sin pagador' : '' ?></td>
+            <?php endif; ?>
             <td>
                 <?php if ($canManage) : ?>
                     <a href="<?= h($this->Url->build($unitUrl . '/edit')) ?>">Editar</a>

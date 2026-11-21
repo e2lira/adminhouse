@@ -114,6 +114,28 @@ return function (RouteBuilder $routes): void {
             $unit,
         );
 
+        $builder->connect(
+            $units . '/{id}/payer',
+            ['controller' => 'Units', 'action' => 'payer', '_method' => 'POST'],
+            $unit,
+        );
+
+        // Occupancies of a unit: create and end. There is deliberately no list (the unit page shows them), no edit and
+        // no delete route: an occupancy only ever gets an end date, and history is kept.
+        $occupancies = $units . '/{unitId}/occupancies';
+        $inUnit = $inDevelopment + ['unitId' => '[0-9]+'];
+        $occupancy = $inUnit + ['pass' => ['developmentId', 'unitId', 'id']];
+        $builder->connect(
+            $occupancies . '/add',
+            ['controller' => 'Occupancies', 'action' => 'add', '_method' => ['GET', 'POST']],
+            $inUnit + ['pass' => ['developmentId', 'unitId']],
+        );
+        $builder->connect(
+            $occupancies . '/{id}/end',
+            ['controller' => 'Occupancies', 'action' => 'end', '_method' => 'POST'],
+            $occupancy,
+        );
+
         // People: list, add and edit. There is deliberately no delete route and no route to link an existing person to
         // a development (AD10): shared people come from the migration stage.
         $people = '/developments/{developmentId}/people';
