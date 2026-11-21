@@ -37,4 +37,22 @@ class Unit extends Entity
         'lot_area_m2' => true,
         'indiviso_pct' => true,
     ];
+
+    /**
+     * The responsible person of the unit: the current primary occupancy of its payer role (spec occupancies,
+     * "Responsible payer"). A unit may have none, and stay so.
+     *
+     * @param iterable<\App\Model\Entity\Occupancy> $current The occupancies that are current on the day asked about.
+     * @return \App\Model\Entity\Occupancy|null
+     */
+    public function responsibleAmong(iterable $current): ?Occupancy
+    {
+        foreach ($current as $occupancy) {
+            if ($occupancy->is_primary && $occupancy->role === $this->payer) {
+                return $occupancy;
+            }
+        }
+
+        return null;
+    }
 }
