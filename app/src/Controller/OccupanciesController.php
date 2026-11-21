@@ -42,6 +42,7 @@ class OccupanciesController extends AppController
     private const NOT_ALLOWED = 'El desarrollo no admite cambios en este momento.';
     private const NOT_VALID_PERSON = 'La persona elegida no es válida para este desarrollo.';
     private const PERIOD = 'La fecha de término debe ser posterior a la de inicio.';
+    private const ENDED = 'La ocupación ya terminó.';
     private const NO_END = 'Escribe una fecha de término válida.';
 
     /**
@@ -59,7 +60,7 @@ class OccupanciesController extends AppController
             '_exclusion' => 'Esa persona ya tiene una ocupación con ese rol que se traslapa con el periodo.',
             '*' => 'Escribe la fecha de inicio.',
         ],
-        'ends_on' => ['_period' => self::PERIOD, '*' => self::NO_END],
+        'ends_on' => ['_period' => self::PERIOD, '_ended' => self::ENDED, '*' => self::NO_END],
     ];
 
     /**
@@ -125,7 +126,7 @@ class OccupanciesController extends AppController
 
         $day = $this->day($this->request->getData('ends_on'));
         if ($occupancy->ends_on !== null) {
-            $this->Flash->warning('La ocupación ya terminó.');
+            $this->Flash->warning(self::ENDED);
         } elseif ($day === null) {
             $this->Flash->error(self::NO_END);
         } else {
@@ -134,9 +135,12 @@ class OccupanciesController extends AppController
             if ($this->persist($occupancy, $development)) {
                 $this->Flash->success('Ocupación terminada.');
             } else {
-                $this->Flash->error(
-                    isset($occupancy->getError('ends_on')['_period']) ? self::PERIOD : self::NOT_SAVED,
-                );
+                $this->Flash->error(match (true) {
+                    isset($occupancy->getError('ends_on')['_period']) => self::PERIOD,
+                    isset($occupancy->getError('ends_on')['_ended']) => self::ENDED,
+                    $occupancy->getError('development_id') !== [] => self::NOT_ALLOWED,
+                    default => self::NOT_SAVED,
+                });
             }
         }
 

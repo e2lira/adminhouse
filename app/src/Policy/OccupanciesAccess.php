@@ -52,12 +52,16 @@ class OccupanciesAccess extends DomainAccess
      */
     public function viewScope(IdentityInterface $user): DevelopmentScope
     {
-        $scope = DevelopmentScope::all();
-        foreach (self::READ_CODES as $code) {
-            $scope = $scope->intersect($this->access->allowedFor((int)$user->getIdentifier(), $code));
-        }
+        $scopes = array_map(
+            fn(string $code): DevelopmentScope => $this->access->allowedFor((int)$user->getIdentifier(), $code),
+            self::READ_CODES,
+        );
 
-        return $scope;
+        return array_reduce(
+            array_slice($scopes, 1),
+            fn(DevelopmentScope $both, DevelopmentScope $next): DevelopmentScope => $both->intersect($next),
+            $scopes[0],
+        );
     }
 
     /**
