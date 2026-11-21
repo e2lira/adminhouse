@@ -164,11 +164,21 @@ class OccupanciesTable extends Table
                 if ($state === '42501') {
                     throw new DevelopmentScopeViolation();
                 }
-                if ($state === '23514' && !$entity->isNew()) {
-                    // The end of an occupancy is set once: somebody ended it a moment ago.
-                    $entity->setError('ends_on', ['_period' => 'The end of this occupancy was already set.']);
+                if ($state === '23514') {
+                    // Told apart by the identity of what the database raised: the period check (by its constraint name)
+                    // or the trigger that lets the end be set once (somebody ended it a moment ago). Anything else is
+                    // not ours to explain and is rethrown.
+                    $message = (string)($previous->errorInfo[2] ?? '');
+                    $rule = match (true) {
+                        str_contains($message, 'occupancies_period_check') => '_period',
+                        str_contains($message, 'The end of an occupancy is set once') => '_ended',
+                        default => null,
+                    };
+                    if ($rule !== null) {
+                        $entity->setError('ends_on', [$rule => 'The end of this occupancy cannot be set.']);
 
-                    return false;
+                        return false;
+                    }
                 }
             }
 

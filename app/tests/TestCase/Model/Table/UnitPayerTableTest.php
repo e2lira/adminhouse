@@ -192,7 +192,8 @@ class UnitPayerTableTest extends DatabaseTestCase
 
     public function testNoFlagIsRaisedWhereOccupanciesCannotBeRead(): void
     {
-        // The occupancy exists but the actor cannot read occupancies in A: reading none must not read as "no payer".
+        // The scope is where the actor reads occupancies: a unit outside it is never reported, so reading none never
+        // looks like having none. (The scope is also the filter, so this pins the empty and narrowed cases.)
         $this->occupy($this->unitA, $this->ana, 'owner', '2020-01-01');
         $this->actAsSuperAdministrator();
 
@@ -258,16 +259,39 @@ class UnitPayerTableTest extends DatabaseTestCase
         $this->units->setPayer($this->unit($this->unitA), 'tenant', DevelopmentScope::only([$this->devB]));
     }
 
-    public function testTheDatabaseRefusalIsAViolationAndStaysTheSameForAnyone(): void
+    public function testAMissingAndAForeignUnitAreTheSameRefusalForALegitimateWriter(): void
     {
-        // An accountant is let through by a lax scope and refused by the function: one answer, and nothing changes.
+        // A data_entry of A passes every application check; only the function tells the units apart, and it does not.
+        $this->actAsRole('data_entry');
+        $stored = fn(int $id, int $development): Unit => new Unit(
+            ['id' => $id, 'development_id' => $development],
+            ['markClean' => true, 'markNew' => false],
+        );
+        $messages = [];
+        foreach ([$stored($this->unitB, $this->devA), $stored(999999, $this->devA)] as $unit) {
+            try {
+                $this->units->setPayer($unit, 'tenant', DevelopmentScope::only([$this->devA]));
+                $this->fail('Expected a violation.');
+            } catch (DevelopmentScopeViolation $e) {
+                $messages[] = get_class($e) . $e->getMessage();
+            }
+        }
+
+        $this->assertCount(1, array_unique($messages));
+        $this->commitSession();
+        $this->assertSame(0, (int)$this->db()->execute("SELECT COUNT(*) FROM units WHERE payer = 'tenant'")->fetch()[0]);
+    }
+
+    public function testTheDatabaseRefusalOfAnAccountantIsTheSameAnswerForEveryUnit(): void
+    {
+        // An accountant is let through by a lax scope and refused by the function whatever the unit: one answer.
         $this->actAsRole('accountant');
         $refused = [];
         $stored = fn(int $id, int $development): Unit => new Unit(
             ['id' => $id, 'development_id' => $development],
             ['markClean' => true, 'markNew' => false],
         );
-        // Not permitted, of another development, and missing: the same answer.
+        // Not permitted, of another development and missing: the same answer for a user the function refuses.
         foreach (
             [
             $this->unit($this->unitA),
@@ -321,10 +345,18 @@ class UnitPayerTableTest extends DatabaseTestCase
 
     public function testTheHistoryNeedsAScopeAndShowsTheUnitsChangesNewestFirst(): void
     {
+        $otherUnit = $this->seedUnit($this->devA, null, '102');
         $this->actAsSuperAdministrator();
         $this->setPayerOf($this->unitA, 'tenant');
+        $this->setPayerOf($otherUnit, 'tenant');
         $this->setPayerOf($this->unitA, 'owner');
 
+        $this->assertSame(
+            ['tenant', 'owner'],
+            $this->history
+                ->find('forUnit', unitId: $otherUnit, developmentScope: DevelopmentScope::only([$this->devA]))
+                ->all()->extract('payer')->toList(),
+        );
         $payers = $this->history
             ->find('forUnit', unitId: $this->unitA, developmentScope: DevelopmentScope::only([$this->devA]))
             ->all()->extract('payer')->toList();

@@ -237,6 +237,7 @@ class OccupanciesTableTest extends DatabaseTestCase
         // The conversion belongs to the deferred resident lifecycle change (D7); here it is one SQL expression.
         $this->assertFalse(class_exists('App\Model\HalfOpenPeriod'));
         $this->assertFalse(class_exists('App\Clock\HalfOpenPeriod'));
+        $this->assertSame([], glob(dirname(__DIR__, 4) . '/src/{,*/,*/*/}HalfOpenPeriod*.php', GLOB_BRACE));
     }
 
     // --- create --------------------------------------------------------------------------------------------------
@@ -431,8 +432,45 @@ class OccupanciesTableTest extends DatabaseTestCase
             $this->addToAssertionCount(1);
         }
         $this->commitSession();
-        $row = $this->db()->execute('SELECT role, is_primary, person_id, starts_on FROM occupancies WHERE id = ?', [$id])->fetch('assoc');
-        $this->assertSame(['tenant', true, $this->ana, '2026-01-01'], [$row['role'], (bool)$row['is_primary'], (int)$row['person_id'], $row['starts_on']]);
+        $row = $this->db()->execute('SELECT role, is_primary, person_id, starts_on, ends_on FROM occupancies WHERE id = ?', [$id])->fetch('assoc');
+        $this->assertSame(
+            ['tenant', true, $this->ana, '2026-01-01', null],
+            [$row['role'], (bool)$row['is_primary'], (int)$row['person_id'], $row['starts_on'], $row['ends_on']],
+        );
+    }
+
+    public function testAnEndSetMeanwhileByAnotherSessionIsAFieldErrorNotAnException(): void
+    {
+        $id = $this->seed($this->ana, 'tenant', '2026-01-01');
+        $this->actAsSuperAdministrator();
+        $occupancy = $this->read($id);
+        // Somebody else ended it after this session read it: the end is set once, the database says so.
+        $this->db()->execute("UPDATE occupancies SET ends_on = '2026-03-01' WHERE id = ?", [$id]);
+
+        $occupancy->ends_on = new Date('2026-09-01');
+        $saved = $this->occupancies->save($occupancy, ['developmentScope' => DevelopmentScope::only([$this->devA])]);
+
+        $this->assertFalse($saved);
+        $this->assertSame(['_ended'], array_keys($occupancy->getError('ends_on')));
+        $this->commitSession();
+        $this->assertSame('2026-03-01', $this->db()->execute('SELECT ends_on FROM occupancies WHERE id = ?', [$id])->fetch()[0]);
+    }
+
+    public function testTheDatabasePeriodCheckIsThePeriodErrorNotTheAlreadyEndedOne(): void
+    {
+        $id = $this->seed($this->ana, 'tenant', '2026-01-01');
+        $this->actAsSuperAdministrator();
+        $occupancy = $this->read($id);
+
+        // Rules skipped on purpose, so that the database check is the one that answers.
+        $occupancy->ends_on = new Date('2026-01-01');
+        $saved = $this->occupancies->save(
+            $occupancy,
+            ['developmentScope' => DevelopmentScope::only([$this->devA]), 'checkRules' => false],
+        );
+
+        $this->assertFalse($saved);
+        $this->assertSame(['_period'], array_keys($occupancy->getError('ends_on')));
     }
 
     public function testAnEndDateNotAfterTheStartIsAFieldError(): void

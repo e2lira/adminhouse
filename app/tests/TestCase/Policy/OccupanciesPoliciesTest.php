@@ -244,6 +244,9 @@ class OccupanciesPoliciesTest extends DatabaseTestCase
             'occupancies.manage only' => [['occupancies.manage'], false, false],
             'manage and people.view' => [['occupancies.manage', 'people.view'], false, false],
             'manage and both views' => [['occupancies.manage', 'units.view', 'people.view'], true, true],
+            // The other manage codes of the domain do not open occupancy writes or the payer.
+            'units.manage and both views' => [['units.manage', 'units.view', 'people.view'], true, false],
+            'people.manage and both views' => [['people.manage', 'units.view', 'people.view'], true, false],
         ];
     }
 
@@ -258,6 +261,8 @@ class OccupanciesPoliciesTest extends DatabaseTestCase
 
         $this->assertSame($mayRead, $policy->canView($user, $this->occupancy()), 'view');
         $this->assertSame($mayWrite, $policy->canAdd($user, $this->occupancy()), 'add');
+        $this->assertSame($mayWrite, $policy->canEnd($user, $this->occupancy()), 'end');
+        $this->assertSame($mayWrite, (new UnitPolicy())->canChangePayer($user, $this->unit()), 'payer');
         $this->assertSame($mayRead, (new OccupanciesTablePolicy())->canIndex($user, null), 'index');
     }
 
@@ -275,6 +280,21 @@ class OccupanciesPoliciesTest extends DatabaseTestCase
             );
         }
         $user = $this->userWith('accountant');
+        // The same user holds only `people.view` in a third development, where an occupancy exists too.
+        $third = $this->createDevelopment('Oriente');
+        $thirdUnit = $this->seedUnit($third, null, 'third');
+        $thirdPerson = $this->createPerson('Beto', [$third]);
+        $this->db()->execute("INSERT INTO roles (code, name) VALUES ('probe_people_only', 'probe_people_only')");
+        $this->db()->execute(
+            "INSERT INTO role_permissions (role_id, permission_id)
+             SELECT r.id, p.id FROM roles r, permissions p WHERE r.code = 'probe_people_only' AND p.code = 'people.view'",
+        );
+        $this->assignRole($user->getIdentifier(), 'probe_people_only', $third);
+        $this->db()->execute(
+            "INSERT INTO occupancies (development_id, unit_id, person_id, role, starts_on, created, modified)
+             VALUES (?, ?, ?, 'owner', '2026-01-01', NOW(), NOW())",
+            [$third, $thirdUnit, $thirdPerson],
+        );
         $query = $this->getTableLocator()->get('Occupancies')->find('all');
 
         $rows = (new OccupanciesTablePolicy())->scopeIndex($user, $query)->all()->extract('unit_id')->toList();
