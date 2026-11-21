@@ -45,6 +45,19 @@ None.
 - 23001 (restrict) is not mapped: nothing deletes people, units or occupancies through the application, so no write here can raise it.
 - Size: about 670 non-test lines with docblocks (`OccupanciesTable` 190, `UnitsTable` +120, `OccupanciesAccess`, `OccupancyPolicy` and `OccupanciesTablePolicy` 240, `UnitPayerChangesTable` 62, `Occupancy` 38, small changes elsewhere); over the 400-line budget, which is why the task was split. About 1,100 test lines.
 
+## Review round 1
+
+No criticals and no warnings from the risk review. Fixes, test first, each proven by a hand mutation (see `docs/test-results.md`):
+
+- Policy probes: `units.manage` and `people.manage` with both views do not open occupancy writes or the payer (`canAdd`, `canEnd`, `canChangePayer` asserted).
+- `setPayer` as a legitimate writer (data_entry): a missing unit and a unit of another development are the same refusal; the accountant case stays separate.
+- The payer history is filtered by unit (second unit with its own change).
+- A user with `people.view` only in a third development gets none of its occupancies from `scopeIndex`.
+- The 23514 refusals are told apart by what the database raised: the period check (constraint name) stays `_period`, the trigger that lets the end be set once is `_ended`, anything else is rethrown (the earlier code reported every check violation as one rule).
+- Smaller: `ends_on` read back as NULL after a refused edit, a glob for `HalfOpenPeriod*.php` under `app/src`, an over-claiming test comment reworded.
+
+Suite after the round: `OK (2041 tests, 11928 assertions)`.
+
 ## Checklist
 
 - [x] Tests written first and passing
