@@ -7,7 +7,7 @@ use PDOException;
 use Throwable;
 
 /**
- * A unique (`23505`) or foreign key (`23503`) violation raised by PostgreSQL, for example by a race that the
+ * A unique (`23505`), foreign key (`23503`) or exclusion (`23P01`) violation raised by PostgreSQL, for example by a race that the
  * application rules could not see (AD4b).
  *
  * Only the SQLSTATE, the column NAMES and the constraint name are read. The values in the server message are row data
@@ -21,9 +21,11 @@ final class ConstraintViolation
 {
     private const UNIQUE = '23505';
     private const FOREIGN_KEY = '23503';
+    private const EXCLUSION = '23P01';
 
     /**
-     * @param string $rule `_unique` or `_existsIn`, the rule name an application rule would have used.
+     * @param string $rule `_unique`, `_existsIn` or `_exclusion` (an overlapping period), the rule name an application
+     *  rule would have used.
      * @param list<string> $columns Columns named by the violated constraint.
      * @param string|null $constraint Name of the violated constraint, when the message quotes one.
      */
@@ -47,6 +49,7 @@ final class ConstraintViolation
             $rule = match ($e->errorInfo[0] ?? null) {
                 self::UNIQUE => '_unique',
                 self::FOREIGN_KEY => '_existsIn',
+                self::EXCLUSION => '_exclusion',
                 default => null,
             };
             if ($rule !== null) {
@@ -73,7 +76,7 @@ final class ConstraintViolation
     private static function constraintName(string $line): ?string
     {
         $found = preg_match(
-            '/(?:constraint\s+"|(?:unicidad|for[áa]nea)\s+«)([^"«»]+)["»]/u',
+            '/(?:constraint\s+"|(?:unicidad|for[áa]nea|exclusi[óo]n)\s+«)([^"«»]+)["»]/u',
             $line,
             $match,
         );

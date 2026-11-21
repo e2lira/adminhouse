@@ -42,13 +42,16 @@ trait ScopedOperationTrait
             );
         } catch (Throwable $e) {
             $violation = $convert ? $this->violationOf($e) : null;
-            if ($violation === null || !$this->getSchema()->hasColumn($violation->field())) {
+            $field = $violation === null ? null : $this->violationField($violation);
+            if ($violation === null || $field === null || !$this->getSchema()->hasColumn($field)) {
                 throw $e;
             }
-            $message = $violation->rule === '_unique'
-                ? 'This value is already in use.'
-                : 'The referenced record does not exist.';
-            $entity->setError($violation->field(), [$violation->rule => $message]);
+            $message = match ($violation->rule) {
+                '_unique' => 'This value is already in use.',
+                '_exclusion' => 'This period overlaps another one.',
+                default => 'The referenced record does not exist.',
+            };
+            $entity->setError($field, [$violation->rule => $message]);
 
             return false;
         }
@@ -62,6 +65,18 @@ trait ScopedOperationTrait
     public function delete(EntityInterface $entity, array $options = []): bool
     {
         return DevelopmentScopeStack::run($this->operationScope($options), fn() => parent::delete($entity, $options));
+    }
+
+    /**
+     * The field a violation is shown on. A table may override it when a constraint is better attributed by its name
+     * than by its columns (an exclusion constraint over an expression names no column).
+     *
+     * @param \App\Database\ConstraintViolation $violation Violation, with its columns.
+     * @return string|null
+     */
+    protected function violationField(ConstraintViolation $violation): ?string
+    {
+        return $violation->field();
     }
 
     /**

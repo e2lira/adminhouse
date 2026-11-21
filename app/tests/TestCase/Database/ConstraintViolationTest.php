@@ -124,6 +124,24 @@ class ConstraintViolationTest extends TestCase
         $this->assertSame('units_section_fkey', $spanish?->constraint);
     }
 
+    public function testAnExclusionViolationIsReadByItsSqlstateAndItsConstraintName(): void
+    {
+        $english = ConstraintViolation::from($this->driverError(
+            '23P01',
+            'ERROR: conflicting key value violates exclusion constraint "occupancies_one_primary_per_role"',
+        ));
+        $spanish = ConstraintViolation::from($this->driverError(
+            '23P01',
+            'ERROR: el nuevo registro para la relación «occupancies» viola la restricción de exclusión '
+                . '«occupancies_no_overlap_per_person»',
+        ));
+
+        $this->assertSame('_exclusion', $english?->rule);
+        $this->assertSame('occupancies_one_primary_per_role', $english->constraint);
+        $this->assertSame('_exclusion', $spanish?->rule);
+        $this->assertSame('occupancies_no_overlap_per_person', $spanish->constraint);
+    }
+
     public function testAQuotedNameThatIsNotAConstraintIsNotTaken(): void
     {
         $this->assertNull(ConstraintViolation::from($this->driverError(
