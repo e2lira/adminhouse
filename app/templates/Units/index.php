@@ -41,13 +41,17 @@ $base = '/developments/' . (int)$development->id . '/units';
     <tbody>
         <?php foreach ($units as $unit) : ?>
             <?php $unitUrl = $base . '/' . (int)$unit->id; ?>
-        <tr>
+        <tr data-unit="<?= (int)$unit->id ?>">
             <td><?= h($unit->section?->name) ?></td>
             <td><a href="<?= h($this->Url->build($unitUrl)) ?>"><?= h($unit->number) ?></a></td>
             <td><?= h($types[$unit->type] ?? $unit->type) ?></td>
             <td><?= $unit->is_active ? 'Activa' : 'Inactiva' ?></td>
             <?php if ($showPayer) : ?>
-            <td><?= isset($withoutPayer[(int)$unit->id]) ? 'Sin pagador' : '' ?></td>
+                <?php if (isset($withoutPayer[(int)$unit->id])) : ?>
+            <td data-no-payer="1">Sin pagador</td>
+                <?php else : ?>
+            <td></td>
+                <?php endif; ?>
             <?php endif; ?>
             <td>
                 <?php if ($canManage) : ?>

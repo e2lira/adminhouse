@@ -282,6 +282,8 @@ class OccupanciesTableTest extends DatabaseTestCase
             'end equal to start' => [['ends_on' => '2026-01-01'], 'ends_on'],
             'end before start' => [['ends_on' => '2025-12-31'], 'ends_on'],
             'end is not a date' => [['ends_on' => 'soon'], 'ends_on'],
+            'start year the database cannot store' => [['starts_on' => '0000-01-01'], 'starts_on'],
+            'end year beyond any sane date' => [['ends_on' => '9999-12-31'], 'ends_on'],
         ];
     }
 
@@ -487,6 +489,19 @@ class OccupanciesTableTest extends DatabaseTestCase
             $occupancy,
             ['developmentScope' => DevelopmentScope::only([$this->devA]), 'checkRules' => false],
         );
+
+        $this->assertFalse($saved);
+        $this->assertSame(['_period'], array_keys($occupancy->getError('ends_on')));
+    }
+
+    public function testANewRowThatReachesThePeriodCheckIsAFieldErrorNotAServerError(): void
+    {
+        $this->actAsSuperAdministrator();
+        $occupancy = $this->occupancies->newEntity($this->payload(['ends_on' => '2026-01-01']));
+        $occupancy->unit_id = $this->unitA;
+
+        // Rules skipped on purpose, so that the database check is the one that answers.
+        $saved = $this->occupancies->save($occupancy, $this->saveInA() + ['checkRules' => false]);
 
         $this->assertFalse($saved);
         $this->assertSame(['_period'], array_keys($occupancy->getError('ends_on')));

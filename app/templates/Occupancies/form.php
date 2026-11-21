@@ -13,7 +13,9 @@ $this->assign('title', $title);
 $unitUrl = '/developments/' . (int)$development->id . '/units/' . (int)$unit->id;
 ?>
 <p>
-    <a href="<?= h($this->Url->build($unitUrl)) ?>">&larr; <?= h($development->number_label) ?> <?= h($unit->number) ?></a>
+    <a href="<?= h($this->Url->build($unitUrl)) ?>">
+        &larr; <?= h($development->number_label) ?> <?= h($unit->number) ?>
+    </a>
 </p>
 <h1><?= h($title) ?></h1>
 <p><?= h($development->number_label) ?> <?= h($unit->number) ?></p>

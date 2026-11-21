@@ -3,11 +3,16 @@ declare(strict_types=1);
 
 namespace App\Test\TestCase\Controller;
 
+use App\Model\Table\DevelopmentsTable;
 use App\Test\Support\ComparesResponsesTrait;
 use App\Test\Support\DatabaseTestCase;
 use App\Test\Support\SignsInTrait;
 use Cake\Core\Configure;
+use Cake\Event\EventInterface;
+use Cake\Event\EventManager;
+use Cake\ORM\Query\SelectQuery;
 use Cake\TestSuite\IntegrationTestTrait;
+use DOMNode;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
@@ -118,7 +123,7 @@ class UnitPayerControllerTest extends DatabaseTestCase
 
     private function flags(): int
     {
-        return substr_count((string)$this->_response->getBody(), self::FLAG);
+        return count($this->htmlNodes('//*[@data-no-payer]'));
     }
 
     // --- the flag on the list ------------------------------------------------------------------------------------
@@ -245,7 +250,7 @@ class UnitPayerControllerTest extends DatabaseTestCase
         $this->assertResponseContains('Agregar ocupante');
         $this->assertSame(0, $this->flags());
         // Only the open occupancy can be ended.
-        $this->assertSame(1, substr_count((string)$this->_response->getBody(), '/end'));
+        $this->assertCount(1, $this->htmlNodes('//form[@data-end-form]'));
     }
 
     public function testAUnitWithoutAPayerSaysSoOnItsPage(): void
@@ -449,5 +454,91 @@ class UnitPayerControllerTest extends DatabaseTestCase
         $this->assertResponseCode(403);
         $this->post($this->base($this->devA) . '/' . $this->unitA . '/payer', ['payer' => 'tenant']);
         $this->assertResponseCode(403);
+    }
+
+    // --- review round 1 ------------------------------------------------------------------------------------------
+
+    /**
+     * @return array<int, string> The ids of the people named as responsible on the page.
+     */
+    private function responsibles(): array
+    {
+        return array_map(fn(DOMNode $node): string => (string)$node->attributes->getNamedItem('data-responsible')->nodeValue, $this->htmlNodes('//*[@data-responsible]'));
+    }
+
+    public function testAPayerWhoseOnlyOwnerEndedHasNoResponsiblePersonAndIsFlagged(): void
+    {
+        $this->occupy($this->unitA, $this->ana, 'owner', '2020-01-01', '2021-01-01');
+        $this->signInWith('data_entry');
+
+        $this->get($this->base($this->devA) . '/' . $this->unitA);
+
+        $this->assertSame([], $this->responsibles());
+        $this->assertSame(1, $this->flags());
+    }
+
+    public function testTheCurrentPrimaryOwnerIsTheResponsibleOneNotTheEndedOne(): void
+    {
+        $this->occupy($this->unitA, $this->ana, 'owner', '2020-01-01', '2021-01-01');
+        $this->occupy($this->unitA, $this->beto, 'owner', '2021-01-01');
+        $this->signInWith('data_entry');
+
+        $this->get($this->base($this->devA) . '/' . $this->unitA);
+
+        $this->assertSame([(string)$this->beto], $this->responsibles());
+        $this->assertSame(0, $this->flags());
+    }
+
+    public function testATenantPayerNamesThePrimaryTenantNotThePrimaryOwner(): void
+    {
+        $this->occupy($this->unitA, $this->ana, 'owner', '2021-01-01');
+        $this->occupy($this->unitA, $this->beto, 'tenant', '2020-01-01');
+        $this->db()->execute("UPDATE units SET payer = 'tenant' WHERE id = ?", [$this->unitA]);
+        $this->signInWith('data_entry');
+
+        $this->get($this->base($this->devA) . '/' . $this->unitA);
+
+        $this->assertSame([(string)$this->beto], $this->responsibles());
+    }
+
+    public function testThePageListsTheChangesOfThisUnitNewestFirstAndNoneOfAnotherUnit(): void
+    {
+        $other = $this->seedUnit($this->devA, null, '102');
+        $this->db()->execute("UPDATE units SET payer = 'tenant' WHERE id = ?", [$other]);
+        $this->signInWith('data_entry');
+        $this->enableCsrfToken();
+        $this->post($this->base($this->devA) . '/' . $this->unitA . '/payer', ['payer' => 'tenant']);
+
+        $this->get($this->base($this->devA) . '/' . $this->unitA);
+
+        $payers = array_map(
+            fn(DOMNode $row): string => (string)$row->attributes->getNamedItem('data-payer-change')->nodeValue,
+            $this->htmlNodes('//tr[@data-payer-change]'),
+        );
+        $this->assertSame(['tenant', 'owner'], $payers);
+    }
+
+    public function testADevelopmentArchivedAfterThePolicyCheckIsOneNeutralMessageAndNothingChanges(): void
+    {
+        $this->signInWith('data_entry');
+        $this->enableCsrfToken();
+        $listener = function (EventInterface $event, SelectQuery $query): void {
+            // The locked read of the development that `setPayer` makes (the only one with an epilog).
+            if ($event->getSubject() instanceof DevelopmentsTable && $query->clause('epilog') !== null) {
+                $this->db()->execute('UPDATE developments SET archived_at = NOW() WHERE id = ?', [$this->devA]);
+            }
+        };
+        EventManager::instance()->on('Model.beforeFind', ['priority' => 100], $listener);
+
+        try {
+            $this->post($this->base($this->devA) . '/' . $this->unitA . '/payer', ['payer' => 'tenant']);
+        } finally {
+            EventManager::instance()->off('Model.beforeFind', $listener);
+        }
+
+        $this->assertRedirect($this->base($this->devA) . '/' . $this->unitA);
+        $this->assertFlashMessage('No se pudo cambiar el pagador de esta unidad.');
+        $this->assertSame('owner', $this->payerOf($this->unitA));
+        $this->assertSame(1, $this->historyOf($this->unitA));
     }
 }

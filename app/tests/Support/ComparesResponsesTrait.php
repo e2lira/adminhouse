@@ -3,11 +3,30 @@ declare(strict_types=1);
 
 namespace App\Test\Support;
 
+use DOMDocument;
+use DOMXPath;
+
 /**
  * For integration tests that must prove two answers are indistinguishable (AC-MD-1: no existence oracle).
  */
 trait ComparesResponsesTrait
 {
+    /**
+     * Nodes of the HTML of the last response.
+     *
+     * @param string $query XPath query.
+     * @return list<\DOMNode>
+     */
+    private function htmlNodes(string $query): array
+    {
+        $document = new DOMDocument();
+        libxml_use_internal_errors(true);
+        $document->loadHTML('<?xml encoding="utf-8"?>' . (string)$this->_response->getBody());
+        libxml_clear_errors();
+
+        return iterator_to_array((new DOMXPath($document))->query($query), false);
+    }
+
     /**
      * What a response tells the client, minus what always differs between two requests: the requested address (the
      * not-found page echoes it), the CSRF token and form name of the layout, and the headers that carry a cookie, a

@@ -3,10 +3,15 @@ declare(strict_types=1);
 
 namespace App\Test\TestCase\Controller;
 
+use App\Model\Table\OccupanciesTable;
 use App\Test\Support\ComparesResponsesTrait;
 use App\Test\Support\DatabaseTestCase;
 use App\Test\Support\SignsInTrait;
+use ArrayObject;
 use Cake\Core\Configure;
+use Cake\Datasource\EntityInterface;
+use Cake\Event\EventInterface;
+use Cake\Event\EventManager;
 use Cake\TestSuite\IntegrationTestTrait;
 use PHPUnit\Framework\Attributes\DataProvider;
 
@@ -35,6 +40,10 @@ class OccupanciesControllerTest extends DatabaseTestCase
     private int $beto;
     private int $onlyB;
     private mixed $debugBefore = null;
+    /**
+     * @var list<callable>
+     */
+    private array $listeners = [];
 
     protected function setUp(): void
     {
@@ -52,6 +61,9 @@ class OccupanciesControllerTest extends DatabaseTestCase
 
     protected function tearDown(): void
     {
+        foreach ($this->listeners as $listener) {
+            EventManager::instance()->off('Model.beforeSave', $listener);
+        }
         Configure::write('debug', $this->debugBefore);
         parent::tearDown();
     }
@@ -541,5 +553,149 @@ class OccupanciesControllerTest extends DatabaseTestCase
 
         $this->assertSame(1, $this->occupancyCount());
         $this->assertNull($this->row($id)['ends_on']);
+    }
+
+    // --- review round 1 ------------------------------------------------------------------------------------------
+
+    public function testTheFormOfOneDevelopmentNeverListsThePeopleOfAnotherOfTheSameUser(): void
+    {
+        $user = $this->signInWith('administrator');
+        $this->assignRole($user, 'administrator', $this->devB);
+
+        $this->get($this->base($this->devA, $this->unitA) . '/add');
+        $this->assertResponseOk();
+        $this->assertResponseContains('Ana Pérez');
+        $this->assertResponseNotContains('Solo Sur');
+
+        $this->get($this->base($this->devB, $this->unitB) . '/add');
+        $this->assertResponseContains('Solo Sur');
+        $this->assertResponseNotContains('Ana Pérez');
+    }
+
+    /**
+     * Listen to every occupancy save, after the archived-development guard of the table (priority 10).
+     *
+     * @param callable(\Cake\Event\EventInterface, \Cake\Datasource\EntityInterface, \ArrayObject): void $callback Listener.
+     * @return void
+     */
+    private function afterGuard(callable $callback): void
+    {
+        $listener = function (EventInterface $event, EntityInterface $entity, ArrayObject $options) use ($callback): void {
+            if ($event->getSubject() instanceof OccupanciesTable) {
+                $callback($event, $entity, $options);
+            }
+        };
+        EventManager::instance()->on('Model.beforeSave', ['priority' => 100], $listener);
+        $this->listeners[] = $listener;
+    }
+
+    public function testWritesAreSavedUnderTheManageScopeNotTheViewScope(): void
+    {
+        $id = $this->seedOccupancy($this->ana, 'tenant', '2026-01-01');
+        $user = $this->signInWith('data_entry');
+        // Reads in B too (both views), so the view scope reaches B while the manage scope never does.
+        $this->assignRole($user, 'accountant', $this->devB);
+        $this->enableCsrfToken();
+        $seen = [];
+        $this->afterGuard(function (EventInterface $event, EntityInterface $entity, ArrayObject $options) use (&$seen): void {
+            $seen[] = $options['developmentScope'];
+        });
+
+        $this->post($this->base($this->devA, $this->unitA) . '/add', $this->payload(['person_id' => (string)$this->beto]));
+        $this->post($this->base($this->devA, $this->unitA) . '/' . $id . '/end', ['ends_on' => '2026-09-01']);
+
+        $this->assertCount(2, $seen, 'one save for the create and one for the end');
+        foreach ($seen as $scope) {
+            $this->assertTrue($scope->allows($this->devA));
+            $this->assertFalse($scope->allows($this->devB));
+        }
+    }
+
+    public function testAnEndIsAlsoCleanOfNewUsersPeopleAndAssignments(): void
+    {
+        $id = $this->seedOccupancy($this->ana, 'tenant', '2026-01-01');
+        $this->signInWith('data_entry');
+        $this->enableCsrfToken();
+        $before = $this->identityCounts();
+
+        $this->post($this->base($this->devA, $this->unitA) . '/' . $id . '/end', ['ends_on' => '2026-09-01']);
+
+        $this->assertSame('2026-09-01', $this->row($id)['ends_on']);
+        $this->assertSame($before, $this->identityCounts());
+    }
+
+    public function testTheSuperAdministratorCreatesAndEndsOccupancies(): void
+    {
+        $user = $this->signInAs('root');
+        $this->assignRole($user, 'super_administrator', null);
+        $this->enableCsrfToken();
+
+        $this->post($this->base($this->devA, $this->unitA) . '/add', $this->payload(['role' => 'tenant']));
+        $this->assertRedirect('/developments/' . $this->devA . '/units/' . $this->unitA);
+        $this->assertSame(1, $this->occupancyCount());
+
+        $this->post($this->base($this->devA, $this->unitA) . '/1/end', ['ends_on' => '2026-09-01']);
+        $this->assertFlashMessage('Ocupación terminada.');
+        $this->assertSame('2026-09-01', $this->row(1)['ends_on']);
+    }
+
+    public function testADevelopmentArchivedAfterTheChecksIsOneNeutralMessageAndNothingIsStored(): void
+    {
+        $this->signInWith('data_entry');
+        $this->enableCsrfToken();
+        $this->afterGuard(function (): void {
+            $this->archive($this->devA);
+        });
+
+        $this->post($this->base($this->devA, $this->unitA) . '/add', $this->payload());
+
+        $this->assertResponseOk();
+        $this->assertResponseContains('El desarrollo no admite cambios en este momento.');
+        $this->assertSame(0, $this->occupancyCount());
+    }
+
+    public function testAnEndRefusedByTheDatabaseAfterTheChecksChangesNothing(): void
+    {
+        $id = $this->seedOccupancy($this->ana, 'tenant', '2026-01-01');
+        $this->signInWith('data_entry');
+        $this->enableCsrfToken();
+        $this->afterGuard(function (): void {
+            $this->archive($this->devA);
+        });
+
+        $this->post($this->base($this->devA, $this->unitA) . '/' . $id . '/end', ['ends_on' => '2026-09-01']);
+
+        $this->assertRedirect('/developments/' . $this->devA . '/units/' . $this->unitA);
+        $this->assertNull($this->row($id)['ends_on']);
+    }
+
+    public function testAnEndSetByAnotherSessionMeanwhileIsTheAlreadyEndedMessage(): void
+    {
+        $id = $this->seedOccupancy($this->ana, 'tenant', '2026-01-01');
+        $this->signInWith('data_entry');
+        $this->enableCsrfToken();
+        $this->afterGuard(function () use ($id): void {
+            $this->db()->execute("UPDATE occupancies SET ends_on = '2026-03-01' WHERE id = ?", [$id]);
+        });
+
+        $this->post($this->base($this->devA, $this->unitA) . '/' . $id . '/end', ['ends_on' => '2026-09-01']);
+
+        $this->assertFlashMessage('La ocupación ya terminó.');
+        $this->assertSame('2026-03-01', $this->row($id)['ends_on']);
+    }
+
+    public function testDatesTheDatabaseCannotStoreAreFieldErrorsNotServerErrors(): void
+    {
+        $this->signInWith('data_entry');
+        $this->enableCsrfToken();
+        $url = $this->base($this->devA, $this->unitA) . '/add';
+
+        $this->post($url, $this->payload(['starts_on' => '0000-01-01']));
+        $this->assertResponseOk();
+        $this->assertResponseContains('Escribe la fecha de inicio.');
+        $this->post($url, $this->payload(['ends_on' => '9999-12-31']));
+        $this->assertResponseOk();
+        $this->assertResponseContains('Escribe una fecha de término válida.');
+        $this->assertSame(0, $this->occupancyCount());
     }
 }

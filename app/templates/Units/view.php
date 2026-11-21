@@ -43,9 +43,11 @@ $unitUrl = $base . '/' . (int)$unit->id;
 <p>Pagador: <?= h($payers[$unit->payer] ?? $unit->payer) ?></p>
 <?php if ($readsOccupancies) : ?>
     <?php if ($responsible !== null) : ?>
-<p>Responsable: <?= h($people[$responsible->person_id] ?? 'Persona') ?></p>
+<p data-responsible="<?= (int)$responsible->person_id ?>">
+    Responsable: <?= h($people[$responsible->person_id] ?? 'Persona') ?>
+</p>
     <?php elseif ($unit->is_active) : ?>
-<p>Sin pagador</p>
+<p data-no-payer="1">Sin pagador</p>
     <?php endif; ?>
 <?php endif; ?>
 <?php if ($canChangePayer) : ?>
@@ -70,7 +72,7 @@ $unitUrl = $base . '/' . (int)$unit->id;
     </thead>
     <tbody>
         <?php foreach ($history as $change) : ?>
-        <tr>
+        <tr data-payer-change="<?= h($change->payer) ?>">
             <td><?= h($change->changed_at?->format('Y-m-d H:i')) ?></td>
             <td><?= h($payers[$change->payer] ?? $change->payer) ?></td>
         </tr>
@@ -96,7 +98,7 @@ $unitUrl = $base . '/' . (int)$unit->id;
     </thead>
     <tbody>
         <?php foreach ($occupancies as $occupancy) : ?>
-        <tr>
+        <tr data-occupancy="<?= (int)$occupancy->id ?>">
             <td><?= h($people[$occupancy->person_id] ?? 'Persona') ?></td>
             <td><?= h($payers[$occupancy->role] ?? $occupancy->role) ?></td>
             <td><?= $occupancy->is_primary ? 'Sí' : 'No' ?></td>
@@ -105,7 +107,7 @@ $unitUrl = $base . '/' . (int)$unit->id;
             <td>
                 <?php if ($canManageOccupancies && $occupancy->ends_on === null) : ?>
                     <?php $endUrl = $unitUrl . '/occupancies/' . (int)$occupancy->id . '/end'; ?>
-                    <?= $this->Form->create(null, ['url' => $endUrl]) ?>
+                    <?= $this->Form->create(null, ['url' => $endUrl, 'data-end-form' => (int)$occupancy->id]) ?>
                     <?= $this->Form->control('ends_on', [
                         'label' => 'Termina el',
                         'type' => 'date',
