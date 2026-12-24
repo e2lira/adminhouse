@@ -28,7 +28,7 @@ The screens that finish the change (tasks 14.6 to 14.8). The unit page now shows
 
 - `vendor/bin/phpunit` (run alone, real PostgreSQL): `OK (2125 tests, 12400 assertions)` (2036 and 11897 on the 5c-i tip). 71 of the 80 new controller tests were seen failing first (no controller, template or route yet). The first complete run after the screens found one real problem (the all-developments scope built in the policy layer, caught by the architecture test); it is fixed in the second commit and the suite above is the run after the fix.
 - `vendor/bin/phpcs`: clean on the touched files (two long lines in `config/routes.php` are older than this change).
-- Hand mutations, each seen red and restored: `payer` without the entity authorization before `unit_set_payer`; `setPayer` without the archived re-read (5c-i); `add` and `end` without the entity authorization; `end` without the unit of the URL in the lookup; `end` taking every field of the request; the flag computed from the `units.view` scope; the unit page reading occupants with the `units.view` scope. One survivor, equivalent and explained under "Known limits": writes saved under the view scope.
+- Hand mutations, each seen red and restored: `payer` without the entity authorization before `unit_set_payer`; `setPayer` without the archived re-read (5c-i); `add` and `end` without the entity authorization; `end` without the unit of the URL in the lookup; `end` taking every field of the request; the flag computed from the `units.view` scope; the unit page reading occupants with the `units.view` scope.
 - Migrations: none.
 - Not verified: GitHub Actions (not pushed); any manual browser flow; the resident sub-scope (deferred, D7); PostgreSQL versions other than the local 18.4.
 
@@ -44,15 +44,21 @@ None for this PR. For the whole change: re-run `php bin/provision_db_roles.php` 
 
 - Binding note of 5b, done: `UnitsController::payer` authorizes `changePayer` BEFORE `unit_set_payer`, so the super-administrator is refused on an archived development like staff (403), and a refusal that still reaches the database (42501: not allowed, missing or foreign unit) is one neutral message. `UnitsTable::setPayer()` re-checks the archived state under a lock as a second layer.
 - Fix found by the first full-suite run: `OccupanciesAccess` built `DevelopmentScope::all()`, which the architecture test allows only in `src/Authorization`.
-- Fix found by reading the race path: when somebody else ends an occupancy first, the database answers 23514; it is now reported as `_ended` ("La ocupación ya terminó.") and not with the message of the period error.
-- A write saved under the view scope instead of the manage scope is an equivalent mutation at controller level (the table gate, the development under `occupancies.manage`, the unit read and the entity policy refuse first); the model test pins the save-scope guard.
+- Fix found by reading the race path: when somebody else ends an occupancy first, the database answers 23514; it is reported as `_ended` ("La ocupación ya terminó.") and not with the message of the period error. The model side of this fix is in the PR 5c-i round 1; this branch maps the message.
+- The save scope never decides alone at controller level (the earlier checks refuse first); a listener test now pins that writes are saved under the manage scope.
 - Not covered by this change, by design: the resident sub-scope and login lifecycle (D7), linking an existing person to another development (AD10), the payer snapshot on charges, deleting units, people or occupancies through the application.
 - Not verified: GitHub Actions (not pushed); any manual browser flow (only the integration harness; the date input was not tried in real browsers); the independent security review of 4a to 5c is still pending.
 - Size: about 650 non-test lines with docblocks and templates (`OccupanciesController` 286, `UnitsController` +162, `Units/view` +93, form 52, routes 22, small changes elsewhere) and about 1,200 test lines; over the 400-line budget, accepted as the second half of the split.
 
+## Review round 1
+
+No criticals and no warnings from the risk review; test gaps from the reliability review, closed in `test(occupancies): close the review gaps of the screens and mark the unit page for stable selectors` (form people narrowed to the URL development, manage save scope, responsible person, history order and unit filter, refusals after the checks, super-administrator create and end, new-row period check). The unit list and unit page gain `data-` attributes for selectors. The record of mutations is in `docs/test-results.md`; the save-scope mutation listed below as a survivor is now killed. S15 (optional) was not done.
+
+Full suite after the round: `Tests: 2145, Assertions: 12497, Errors: 3`. NOT green: 3 errors in `RoleAssignmentManagerTest`, which this change does not touch (on `develop` since e6edee3): a frozen business day (2026-11-17) against an administrator seeded 30 days before the real today. They fail on any run after mid December 2026 and will also fail in GitHub Actions; fix them before merging.
+
 ## Checklist
 
-- [x] Tests written first and passing
+- [ ] Tests written first and passing (3 date-dependent errors outside this change, see Review round 1)
 - [x] Coding standard clean
 - [x] `docs/change-log.md`, `docs/tasks.md`, `docs/progress.md`, `docs/test-results.md` updated (AGENTS.md)
 - [x] No secrets committed (`app/config/app_local.php` stays ignored)
