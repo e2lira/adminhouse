@@ -213,3 +213,5 @@
 - [2026-12-24] developments-units PR 5c-i and 5c-ii rebased on `develop` 3aa9c92, which holds the TEST-DATE-001 fix; no code conflict, code commits unchanged. Full suite green on both tips. Next: open 5c-i, then 5c-ii once 5c-i is merged.
 
 - [2026-12-24] developments-units PR 6 on `feat/du-6-development-detail` (verify findings C1 and W4): development detail page (`GET /developments/{id}`), new read permission `developments_bank.view` for administrator and accountant (design A8, migration `20261224000001`), and links from the list to the detail page and from it to units and people. Full suite `OK (2188 tests, 13362 assertions)`. Not done: push, pull request, GitHub Actions, the development database migration.
+
+- [2026-12-24] developments-units PR 6 review round 1 on `feat/du-6-development-detail` (no criticals; 1 warning, 4 suggestions): the role assignment screens read only the id and name of the development, and the detail page tests pin each value to its label, assignments outside their period and more followable links. Full suite `OK (2202 tests, 13556 assertions)`.

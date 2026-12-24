@@ -21,3 +21,5 @@ The general checklist above is for a release; this section records what the chan
 Operational notes for the rollout: re-run `php bin/provision_db_roles.php` before migrating (it creates `btree_gist`, PR 5a); migrate in order; a unit can no longer be deleted once it has history (PR 5b); the resident sub-scope is deferred (D7), so residents have no access to units, people or occupancies in this change (AD13).
 
 PR 6 (development detail page, 2026-12-24): full suite `OK (2188 tests, 13362 assertions)`, run alone; authorization mutations recorded in `docs/test-results.md`. Rollout: run `bin/cake migrations migrate -c migrations` to seed `developments_bank.view`; without it only the super-administrator sees bank data. GitHub Actions and a browser check are still pending.
+
+PR 6 review round 1 (2026-12-24): full suite `OK (2202 tests, 13556 assertions)`, run alone. No database or rollout change.

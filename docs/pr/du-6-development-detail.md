@@ -14,7 +14,8 @@ Closes verify findings C1 and W4 of `developments-units`. A new page, `GET /deve
 | Decision | `docs: amend developments-units with A8, the development detail page and bank data readers` | Amendment A8, spec scenarios, tasks. |
 | Permission | `feat(developments): add the permission that reads development bank data` | Migration `20261224000001`, role matrix and rollback tests. |
 | Page and links | `feat(developments): add the development detail page and link units and people` | Route, `view` action, `canView` and `canViewBank`, template, list links, tests. |
-| Evidence | `docs: record developments-units PR 6` | Progress, tasks, change-log, test-results, release checklist, this description. |
+| Review round 1 | `fix(developments): read only the name of the development on the role assignment screens`, `test(developments): pin labelled values, assignment periods and followable links of the detail page` | See the section below. |
+| Evidence | `docs: record developments-units PR 6`, `docs: record developments-units PR 6 review round 1` | Progress, tasks, change-log, test-results, release checklist, this description. |
 
 ## How to review
 
@@ -60,3 +61,16 @@ Run `bin/cake migrations migrate -c migrations`. Until then only the super-admin
 - [x] No secrets committed (`app/config/app_local.php` stays ignored)
 - [x] Legacy application at the repository root unchanged
 - [ ] GitHub Actions green (not pushed)
+
+## Review round 1
+
+Risk review: no criticals or warnings, 3 suggestions. Reliability review: 1 warning, 1 suggestion. The permission name `developments_bank.view` was accepted.
+
+- Warning, closed: no test tied a value to its label. The page is now asserted label by label, with every field filled and with each nullable field empty in turn. Swapping phone and rfc, bank name and account, or section and number label in the template each turns 6 tests red.
+- `RoleAssignmentsController` loaded every column of the development, bank ones included. It now selects the id and the name; RED first (3 failures) for `index`, a refused grant and `end`.
+- The migration comment now says that `down()` removes the permission and every grant of it, including grants added by hand.
+- Detail page: an accountant assignment that starts tomorrow or ended yesterday, next to a current data_entry one, gives no bank block and loads no bank column, with a positive control.
+- Links: a read-only administrator and an archived development are added to the follow-every-link test, and the super-administrator to the archived bank-data case.
+- `openspec/changes/developments-units/verify-report.md` carries a dated note: C1 and W4 are resolved by this PR.
+
+Full suite after the round (run alone): `OK (2202 tests, 13556 assertions)`. phpcs clean on the touched files. Not verified: GitHub Actions, any browser flow, the migration on the development database.

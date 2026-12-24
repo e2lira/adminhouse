@@ -1,5 +1,7 @@
 # Verification Report: developments-units
 
+> Note (2026-12-24): C1 and W4 are resolved by PR 6 (`feat/du-6-development-detail`, design A8). The findings and the verdict below are kept as written at verification time; they have not been re-verified.
+
 | Item | Value |
 |---|---|
 | Change | `developments-units` |
