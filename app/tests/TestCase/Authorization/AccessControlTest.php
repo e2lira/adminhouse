@@ -151,11 +151,12 @@ class AccessControlTest extends DatabaseTestCase
     {
         return [
             'administrator' => ['administrator', [
-                'developments.view', 'occupancies.manage', 'payments.create', 'people.manage', 'people.view',
+                'developments.view', 'developments_bank.view', 'occupancies.manage', 'payments.create', 'people.manage', 'people.view',
                 'reports.view', 'role_assignments.manage', 'units.manage', 'units.view',
             ]],
             'accountant' => ['accountant', [
-                'developments.view', 'payments.create', 'people.view', 'reports.view', 'units.view',
+                'developments.view', 'developments_bank.view', 'payments.create', 'people.view', 'reports.view',
+                'units.view',
             ]],
             'data_entry' => ['data_entry', [
                 'developments.view', 'occupancies.manage', 'payments.create', 'people.manage', 'people.view',
@@ -260,6 +261,42 @@ class AccessControlTest extends DatabaseTestCase
         $writers = $holders($write);
         $this->assertNotSame([], $writers, 'No role holds ' . $write);
         $this->assertSame([], array_values(array_diff($writers, $holders($read))));
+    }
+
+    /**
+     * @return array<string, array{string, bool}>
+     */
+    public static function bankViewByRole(): array
+    {
+        return [
+            'administrator' => ['administrator', true],
+            'accountant' => ['accountant', true],
+            'data_entry' => ['data_entry', false],
+            'supervisor' => ['supervisor', false],
+            'guard' => ['guard', false],
+            'resident' => ['resident', false],
+        ];
+    }
+
+    /**
+     * A8: bank data is a read permission of administrator and accountant, so a read-only assignment keeps it.
+     *
+     * @param string $role Role code.
+     * @param bool $holds Whether the role may read bank data.
+     * @return void
+     */
+    #[DataProvider('bankViewByRole')]
+    public function testBankViewIsAReadPermissionOfAdministratorAndAccountantOnly(string $role, bool $holds): void
+    {
+        $dev = $this->createDevelopment('A');
+        $readOnlyDev = $this->createDevelopment('B');
+        $user = $this->createUser('u_' . $role);
+        $this->assignRole($user, $role, $dev);
+        $this->assignRole($user, $role, $readOnlyDev, readOnly: true);
+
+        $scope = $this->access->allowedFor($user, 'developments_bank.view');
+
+        $this->assertSame($holds ? [$dev, $readOnlyDev] : [], $scope->ids());
     }
 
     /**

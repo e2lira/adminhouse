@@ -256,6 +256,50 @@ class PermissionMigrationsRollbackTest extends DatabaseTestCase
 
     private const BEFORE_THE_PAYER = 20261124000001;
 
+    private const BEFORE_THE_BANK_VIEW = 20261125000001;
+
+    public function testRollingBackTheBankViewMigrationRemovesExactlyItsRowsAndForwardRestoresThem(): void
+    {
+        $migrations = new Migrations(['connection' => 'test_migrations']);
+        $matrixAfterUp = $this->matrix();
+        $codesAfterUp = $this->codes();
+
+        // The control: exactly the two rows of the new code exist before the rollback.
+        $own = array_values(array_filter(
+            $matrixAfterUp,
+            static fn(string $pair): bool => str_ends_with($pair, ':developments_bank.view'),
+        ));
+        $this->assertSame(['accountant:developments_bank.view', 'administrator:developments_bank.view'], $own);
+        $this->assertContains('developments_bank.view', $codesAfterUp);
+
+        $failure = null;
+        try {
+            $this->assertTrue($migrations->rollback(['target' => self::BEFORE_THE_BANK_VIEW]));
+
+            $this->assertSame(array_values(array_diff($matrixAfterUp, $own)), $this->matrix());
+            $this->assertSame(array_values(array_diff($codesAfterUp, ['developments_bank.view'])), $this->codes());
+        } catch (Throwable $e) {
+            $failure = $e;
+        }
+
+        $restoreError = null;
+        try {
+            $restored = $migrations->migrate();
+        } catch (Throwable $e) {
+            $restored = false;
+            $restoreError = $e;
+        }
+        if ($failure !== null) {
+            throw $failure;
+        }
+        if (!$restored) {
+            throw new RuntimeException('The migrations could not be applied again', 0, $restoreError);
+        }
+
+        $this->assertSame($matrixAfterUp, $this->matrix());
+        $this->assertSame($codesAfterUp, $this->codes());
+    }
+
     /**
      * What the units migration (20261122000002) leaves on `units`, written out by hand: the exact state `down()` of the
      * payer migration must return to. `payer` has no entry because the runtime role never held a privilege on it.
@@ -446,6 +490,7 @@ class PermissionMigrationsRollbackTest extends DatabaseTestCase
         $this->assertContains('administrator:occupancies.manage', $matrixAfterUp);
         $this->assertContains('data_entry:occupancies.manage', $matrixAfterUp);
         $this->assertContains('occupancies.manage', $codesAfterUp);
+        $this->assertContains('accountant:developments_bank.view', $matrixAfterUp);
         $this->assertContains('administrator:units.manage', $matrixAfterUp);
         $this->assertContains('data_entry:units.manage', $matrixAfterUp);
         $this->assertNotContains('resident:units.view', $matrixAfterUp);
@@ -465,6 +510,7 @@ class PermissionMigrationsRollbackTest extends DatabaseTestCase
             $matrixAfterUp,
             static fn(string $pair): bool => !str_ends_with($pair, ':units.manage')
                 && !str_ends_with($pair, ':occupancies.manage')
+                && !str_ends_with($pair, ':developments_bank.view')
                 && !str_contains($pair, ':people.'),
         ));
         $expectedAfterDown[] = 'resident:units.view';
@@ -486,7 +532,9 @@ class PermissionMigrationsRollbackTest extends DatabaseTestCase
             // Only the rows the migrations own changed: units.manage went away, one resident row came back.
             $this->assertSame($expectedAfterDown, $this->matrix());
             $this->assertSame(
-                array_values(array_diff($codesAfterUp, ['units.manage', 'people.view', 'people.manage', 'occupancies.manage'])),
+                array_values(array_diff($codesAfterUp, [
+                    'units.manage', 'people.view', 'people.manage', 'occupancies.manage', 'developments_bank.view',
+                ])),
                 $this->codes(),
             );
             // The people migration restored exactly what the original migrations left: definition, owner, config and
