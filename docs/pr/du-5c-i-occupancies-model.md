@@ -1,6 +1,6 @@
 # feat(occupancies): model, current-occupants finder, payer finder and policies for occupancies
 
-Base branch: `develop`. Stacked on PR 5b (`feat/du-5b-payer-history`, tip `7af715d`, itself on 5a, 4b-ii, 4b-i; everything through 4a-ii is in `develop`): this branch is cut from that tip, so retarget to `develop` once the earlier PRs of the chain merge. Branch: `feat/du-5c-i-occupancies-model`. First half of PR 5c (fallback split of the task: 5c-i model, finders and policies; 5c-ii controllers, screens and the close of the change).
+Base branch: `develop` (3aa9c92, which holds PR 5b and the test date fix of PR 22). Branch: `feat/du-5c-i-occupancies-model`. First half of PR 5c (fallback split of the task: 5c-i model, finders and policies; 5c-ii controllers, screens and the close of the change).
 
 ## Summary
 
@@ -56,7 +56,7 @@ No criticals and no warnings from the risk review. Fixes, test first, each prove
 - The 23514 refusals are told apart by what the database raised: the period check (constraint name) stays `_period`, the trigger that lets the end be set once is `_ended`, anything else is rethrown (the earlier code reported every check violation as one rule).
 - Smaller: `ends_on` read back as NULL after a refused edit, a glob for `HalfOpenPeriod*.php` under `app/src`, an over-claiming test comment reworded.
 
-Suite after the round: `OK (2041 tests, 11928 assertions)`.
+Suite after the round, and again on 2026-12-24 after the rebase on `develop`: `OK (2041 tests, 11928 assertions)`.
 
 ## Checklist
 
