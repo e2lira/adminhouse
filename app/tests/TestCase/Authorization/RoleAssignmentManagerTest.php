@@ -37,7 +37,9 @@ class RoleAssignmentManagerTest extends DatabaseTestCase
         $this->devA = $this->createDevelopment('Residencial Norte');
         $this->devB = $this->createDevelopment('Residencial Sur');
         $this->adminA = $this->createUser('ann');
-        $this->assignRole($this->adminA, 'administrator', $this->devA);
+        // Fixed start: some tests freeze the business day, so a start relative to the real day would
+        // eventually fall after it and leave the administrator without a current role.
+        $this->assignRoleOn($this->adminA, 'administrator', $this->devA, '2026-01-01');
         $this->root = $this->createUser('root');
         $this->assignRole($this->root, 'super_administrator', null);
         $this->bob = $this->createUser('bob');
