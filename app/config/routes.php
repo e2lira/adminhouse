@@ -65,6 +65,11 @@ return function (RouteBuilder $routes): void {
         );
         $managed = ['id' => '[0-9]+', 'pass' => ['id']];
         $builder->connect(
+            '/developments/{id}',
+            ['controller' => 'Developments', 'action' => 'view', '_method' => 'GET'],
+            $managed,
+        );
+        $builder->connect(
             '/developments/{id}/edit',
             ['controller' => 'Developments', 'action' => 'edit', '_method' => ['GET', 'POST']],
             $managed,

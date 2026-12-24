@@ -428,7 +428,7 @@ Implementation note (2a): migration `20261120000001_AddDevelopmentProfileAndMana
 Tasks:
 - [x] 15.1 Artifacts: design amendment A8, spec scenarios, these tasks.
 - [x] 15.2 RED/GREEN: seed `developments_bank.view` for administrator and accountant (migration `20261224000001`, symmetric `down()`); role matrix and rollback tests.
-- [ ] 15.3 RED/GREEN: `GET /developments/{id}` with `DevelopmentPolicy::canView` and `canViewBank`: each seeded role, per-development bank rights, super-administrator, archived, 404 parity, 403, default-deny walk, escaping.
-- [ ] 15.4 RED/GREEN: links: list to detail; detail to units, people, edit and role assignments only for holders.
-- [ ] 15.5 Strengthen the administrator list test whose name claimed more than it asserted.
+- [x] 15.3 RED/GREEN: `GET /developments/{id}` with `DevelopmentPolicy::canView` and `canViewBank`: each seeded role, per-development bank rights, super-administrator, archived, 404 parity, 403, default-deny walk, escaping.
+- [x] 15.4 RED/GREEN: links: list to detail; detail to units, people, edit and role assignments only for holders.
+- [x] 15.5 Strengthen the administrator list test whose name claimed more than it asserted.
 - [ ] 15.6 Docs, PR description, release checklist evidence, full suite, phpcs.

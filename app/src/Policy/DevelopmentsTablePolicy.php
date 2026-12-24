@@ -16,8 +16,6 @@ use Cake\ORM\Query\SelectQuery;
  */
 class DevelopmentsTablePolicy
 {
-    private const VIEW = 'developments.view';
-
     /**
      * @param \App\Authorization\AccessControl $access Scope resolver.
      */
@@ -66,6 +64,6 @@ class DevelopmentsTablePolicy
      */
     private function scopeFor(IdentityInterface $user): DevelopmentScope
     {
-        return $this->access->allowedFor((int)$user->getIdentifier(), self::VIEW);
+        return $this->access->allowedFor((int)$user->getIdentifier(), DevelopmentPolicy::VIEW);
     }
 }

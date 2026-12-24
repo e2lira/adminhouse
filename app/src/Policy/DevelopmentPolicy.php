@@ -13,6 +13,8 @@ use Authorization\IdentityInterface;
  */
 class DevelopmentPolicy
 {
+    public const VIEW = 'developments.view';
+    public const VIEW_BANK = 'developments_bank.view';
     public const MANAGE = 'developments.manage';
     public const UNITS_MANAGE = 'units.manage';
     public const PEOPLE_MANAGE = 'people.manage';
@@ -26,6 +28,31 @@ class DevelopmentPolicy
         private RoleAssignmentManager $manager = new RoleAssignmentManager(),
         private AccessControl $access = new AccessControl(),
     ) {
+    }
+
+    /**
+     * May the user see this development and its profile (`developments.view`), archived or not?
+     *
+     * @param \Authorization\IdentityInterface $user Identity.
+     * @param \App\Model\Entity\Development $development Development.
+     * @return bool
+     */
+    public function canView(IdentityInterface $user, Development $development): bool
+    {
+        return $this->holds($user, $development, self::VIEW);
+    }
+
+    /**
+     * May the user see its bank name and account (`developments_bank.view`, design A8)? Row-level security does not
+     * hide the two columns, so this rule is the only thing that does: check it before selecting them.
+     *
+     * @param \Authorization\IdentityInterface $user Identity.
+     * @param \App\Model\Entity\Development $development Development.
+     * @return bool
+     */
+    public function canViewBank(IdentityInterface $user, Development $development): bool
+    {
+        return $this->holds($user, $development, self::VIEW_BANK);
     }
 
     /**
@@ -115,9 +142,7 @@ class DevelopmentPolicy
             return false;
         }
 
-        return $this->access
-            ->allowedFor((int)$user->getIdentifier(), $permission)
-            ->allows((int)$development->id);
+        return $this->holds($user, $development, $permission);
     }
 
     /**
@@ -144,8 +169,19 @@ class DevelopmentPolicy
      */
     private function canManage(IdentityInterface $user, Development $development): bool
     {
+        return $this->holds($user, $development, self::MANAGE);
+    }
+
+    /**
+     * @param \Authorization\IdentityInterface $user Identity.
+     * @param \App\Model\Entity\Development $development Development.
+     * @param string $permission Permission code.
+     * @return bool Whether the user holds the permission in this development today.
+     */
+    private function holds(IdentityInterface $user, Development $development, string $permission): bool
+    {
         return $this->access
-            ->allowedFor((int)$user->getIdentifier(), self::MANAGE)
+            ->allowedFor((int)$user->getIdentifier(), $permission)
             ->allows((int)$development->id);
     }
 }

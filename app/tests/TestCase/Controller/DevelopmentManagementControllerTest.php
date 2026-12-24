@@ -802,8 +802,13 @@ class DevelopmentManagementControllerTest extends DatabaseTestCase
         $this->assertResponseNotContains('Restaurar');
     }
 
-    public function testAnAdministratorSeesNoManagementLinksAndNoBankData(): void
+    public function testAnAdministratorSeesNoManagementLinksAndNoBankDataOnTheList(): void
     {
+        // A holder of the bank permission: the list still shows no bank value, not even of their own development.
+        $this->db()->execute(
+            'UPDATE developments SET bank_name = ?, bank_account = ? WHERE id = ?',
+            ['Banco Propio', '002180000000000003', $this->devA],
+        );
         $this->signInWithRole('administrator', false);
 
         $this->get('/developments');
@@ -814,6 +819,8 @@ class DevelopmentManagementControllerTest extends DatabaseTestCase
         $this->assertResponseNotContains('Editar');
         $this->assertResponseNotContains('Archivar');
         $this->assertResponseNotContains('Restaurar');
+        $this->assertResponseNotContains('Banco Propio');
+        $this->assertResponseNotContains('002180000000000003');
     }
 
     public function testTheListSelectsFieldsExplicitlyAndNeverLoadsBankData(): void
