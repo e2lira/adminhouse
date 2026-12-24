@@ -431,4 +431,6 @@ Tasks:
 - [x] 15.3 RED/GREEN: `GET /developments/{id}` with `DevelopmentPolicy::canView` and `canViewBank`: each seeded role, per-development bank rights, super-administrator, archived, 404 parity, 403, default-deny walk, escaping.
 - [x] 15.4 RED/GREEN: links: list to detail; detail to units, people, edit and role assignments only for holders.
 - [x] 15.5 Strengthen the administrator list test whose name claimed more than it asserted.
-- [ ] 15.6 Docs, PR description, release checklist evidence, full suite, phpcs.
+- [x] 15.6 Docs, PR description, release checklist evidence, full suite, phpcs.
+
+Implementation note (PR 6, tasks 15.1 to 15.6): the permission is `developments_bank.view`, not `developments.view_bank`, because only the `.view` suffix makes a code a read permission (design A8). `DevelopmentsController::view` reads the public fields under the `developments.view` scope and, only when `DevelopmentPolicy::canViewBank` allows, the bank fields in a second query under the `developments_bank.view` scope. The page also links to edit and role assignments for those who may use them. Full suite `OK (2188 tests, 13362 assertions)`; mutations in docs/test-results.md.
