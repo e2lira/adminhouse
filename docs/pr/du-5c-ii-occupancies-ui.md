@@ -1,6 +1,6 @@
 # feat(occupancies): payer change, no-payer flag and the screens to create and end occupancies
 
-Base branch: `develop`. Stacked on PR 5c-i (`feat/du-5c-i-occupancies-model`, itself on 5b, 5a, 4b-ii and 4b-i; everything through 4a-ii is in `develop`): this branch is cut from the 5c-i tip, so retarget to `develop` once the earlier PRs of the chain merge. Branch: `feat/du-5c-ii-occupancies-ui`. Second half of PR 5c, and the last slice of the change `developments-units`.
+Base branch: `develop`, after PR 5c-i (`feat/du-5c-i-occupancies-model`) is merged: this branch is stacked on it. Branch: `feat/du-5c-ii-occupancies-ui`. Second half of PR 5c, and the last slice of the change `developments-units`.
 
 ## Summary
 
@@ -54,11 +54,11 @@ None for this PR. For the whole change: re-run `php bin/provision_db_roles.php` 
 
 No criticals and no warnings from the risk review; test gaps from the reliability review, closed in `test(occupancies): close the review gaps of the screens and mark the unit page for stable selectors` (form people narrowed to the URL development, manage save scope, responsible person, history order and unit filter, refusals after the checks, super-administrator create and end, new-row period check). The unit list and unit page gain `data-` attributes for selectors. The record of mutations is in `docs/test-results.md`; the save-scope mutation listed below as a survivor is now killed. S15 (optional) was not done.
 
-Full suite after the round: `Tests: 2145, Assertions: 12497, Errors: 3`. NOT green: 3 errors in `RoleAssignmentManagerTest`, which this change does not touch (on `develop` since e6edee3): a frozen business day (2026-11-17) against an administrator seeded 30 days before the real today. They fail on any run after mid December 2026 and will also fail in GitHub Actions; fix them before merging.
+Full suite after the round, on 2026-12-24 after the rebase on `develop` (which brings the test date fix of PR 22): `OK (2145 tests, 12501 assertions)`.
 
 ## Checklist
 
-- [ ] Tests written first and passing (3 date-dependent errors outside this change, see Review round 1)
+- [x] Tests written first and passing
 - [x] Coding standard clean
 - [x] `docs/change-log.md`, `docs/tasks.md`, `docs/progress.md`, `docs/test-results.md` updated (AGENTS.md)
 - [x] No secrets committed (`app/config/app_local.php` stays ignored)
