@@ -60,8 +60,19 @@ A development SHALL accept nullable `address`, `phone`, `rfc`, `bank_name` and `
 
 #### Scenario: Fields persisted
 - GIVEN a super-administrator editing a development
-- WHEN they set bank_name and bank_account
-- THEN the values are stored and shown to users who can view the development
+- WHEN they set address, phone, rfc, bank_name and bank_account
+- THEN the values are stored
+- AND address, phone and rfc are shown to every user who can view the development
+
+#### Scenario: Bank data shown to holders of the bank permission
+- GIVEN a development with bank_name and bank_account
+- WHEN an administrator or accountant of that development, or a super-administrator, opens it
+- THEN the bank name and account are shown, also when the development is archived
+
+#### Scenario: Bank data hidden from other viewers
+- GIVEN a user who can view the development but does not hold `developments_bank.view` in it (for example data_entry or supervisor)
+- WHEN they open it
+- THEN the response contains neither value and no bank block, and the application does not load the two columns
 
 ### Requirement: Type and labels
 
