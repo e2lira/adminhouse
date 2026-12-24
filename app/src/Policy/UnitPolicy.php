@@ -15,6 +15,7 @@ use Authorization\IdentityInterface;
 class UnitPolicy
 {
     private UnitsAccess $units;
+    private OccupanciesAccess $occupancies;
 
     /**
      * @param \App\Authorization\AccessControl $access Scope resolver.
@@ -22,6 +23,7 @@ class UnitPolicy
     public function __construct(AccessControl $access = new AccessControl())
     {
         $this->units = new UnitsAccess($access);
+        $this->occupancies = new OccupanciesAccess($access);
     }
 
     /**
@@ -52,6 +54,20 @@ class UnitPolicy
     public function canEdit(IdentityInterface $user, Unit $unit): bool
     {
         return $this->units->canWrite($user, $this->units->developmentOf($unit));
+    }
+
+    /**
+     * May the user change the payer of this unit? That is a write of occupancies (`occupancies.manage`, which implies
+     * both reads), refused in an archived development for everyone, the super-administrator included: the database
+     * function does not narrow the super-administrator, so this is the check that does.
+     *
+     * @param \Authorization\IdentityInterface $user Identity.
+     * @param \App\Model\Entity\Unit $unit Unit read from the database.
+     * @return bool
+     */
+    public function canChangePayer(IdentityInterface $user, Unit $unit): bool
+    {
+        return $this->occupancies->canWrite($user, $this->units->developmentOf($unit));
     }
 
     /**

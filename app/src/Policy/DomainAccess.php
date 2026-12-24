@@ -7,6 +7,7 @@ use App\Authorization\AccessControl;
 use App\Authorization\DevelopmentScope;
 use App\Model\Entity\Development;
 use Authorization\IdentityInterface;
+use Cake\Datasource\EntityInterface;
 use Cake\ORM\Locator\LocatorAwareTrait;
 
 /**
@@ -104,6 +105,18 @@ abstract class DomainAccess
             ->first();
 
         return $development instanceof Development && $this->mayWriteIn($user, $development);
+    }
+
+    /**
+     * The development a row is judged by: the stored one for a row read from the database (a changed value in memory
+     * must not change the decision), the current one for a row not yet saved.
+     *
+     * @param \Cake\Datasource\EntityInterface $row Row with a development column.
+     * @return mixed
+     */
+    public function developmentOf(EntityInterface $row): mixed
+    {
+        return $row->isNew() ? $row->get('development_id') : $row->getOriginal('development_id');
     }
 
     /**

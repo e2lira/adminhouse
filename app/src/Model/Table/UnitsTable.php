@@ -3,14 +3,24 @@ declare(strict_types=1);
 
 namespace App\Model\Table;
 
+use App\Authorization\DevelopmentScope;
+use App\Model\Entity\Unit;
+use App\Model\Exception\DevelopmentScopeViolation;
 use ArrayObject;
+use Cake\Database\Expression\IdentifierExpression;
+use Cake\Database\Expression\QueryExpression;
 use Cake\Datasource\EntityInterface;
 use Cake\Event\EventInterface;
+use Cake\I18n\Date;
+use Cake\ORM\Query\SelectQuery;
 use Cake\ORM\Rule\ExistsIn;
 use Cake\ORM\Rule\IsUnique;
 use Cake\ORM\RulesChecker;
 use Cake\ORM\Table;
 use Cake\Validation\Validator;
+use LogicException;
+use PDOException;
+use Throwable;
 
 /**
  * Units of a development (apartments, houses, lots), under layer 1: reads and writes need the development scope, and
@@ -37,6 +47,13 @@ class UnitsTable extends Table
      * @var list<string>
      */
     public const TYPES = ['apartment', 'house', 'lot'];
+
+    /**
+     * The payer roles, as in the database check.
+     *
+     * @var list<string>
+     */
+    public const PAYERS = ['owner', 'tenant'];
 
     /**
      * Smallest and largest values the columns hold once rounded: `numeric(12, 2)` for the lot area (a value below
@@ -147,6 +164,98 @@ class UnitsTable extends Table
         );
 
         return $rules;
+    }
+
+    /**
+     * The active units that have no payer on a day: no current primary occupancy of their payer role (spec units,
+     * "Units without a payer"). Without a day it is today in the business time zone.
+     *
+     * Only the units of developments inside `occupancyScope` can be returned: where the actor cannot read occupancies
+     * every unit would look payer-less, so none is reported instead (never a false flag).
+     *
+     * @param \Cake\ORM\Query\SelectQuery<\Cake\Datasource\EntityInterface> $query Query.
+     * @param \App\Authorization\DevelopmentScope $occupancyScope Developments whose occupancies the actor reads.
+     * @param \Cake\I18n\Date|null $on Day to ask about.
+     * @return \Cake\ORM\Query\SelectQuery<\Cake\Datasource\EntityInterface>
+     */
+    public function findWithoutPayer(
+        SelectQuery $query,
+        DevelopmentScope $occupancyScope,
+        ?Date $on = null,
+    ): SelectQuery {
+        if ($occupancyScope->isEmpty()) {
+            return $query->where(['1 = 0']);
+        }
+        if (!$occupancyScope->isAll()) {
+            $query->where(['Units.development_id IN' => $occupancyScope->ids()]);
+        }
+        $paying = $this->fetchTable('Occupancies')
+            ->find('current', on: $on, developmentScope: $occupancyScope)
+            ->select(['one' => 1])
+            ->where([
+                'Occupancies.is_primary' => true,
+                'Occupancies.development_id' => new IdentifierExpression('Units.development_id'),
+                'Occupancies.unit_id' => new IdentifierExpression('Units.id'),
+                'Occupancies.role' => new IdentifierExpression('Units.payer'),
+            ]);
+
+        return $query
+            ->where(['Units.is_active' => true])
+            ->where(fn(QueryExpression $exp): QueryExpression => $exp->notExists($paying));
+    }
+
+    /**
+     * Change the payer of a unit through the definer function, the only way the database lets it change (the history
+     * row is appended by the database, with the acting user). The actor is decided by the function; this method adds
+     * the layers above it: the scope must reach the unit's development and the development must take writes (an
+     * archived one refuses everyone, the super-administrator included, which the function itself does not).
+     *
+     * @param \App\Model\Entity\Unit $unit Unit read under a scope.
+     * @param string $payer `owner` or `tenant`.
+     * @param \App\Authorization\DevelopmentScope $scope Developments the actor may change payers in.
+     * @return bool False when the payer is not one of the two roles; true when the unit has it now.
+     * @throws \App\Model\Exception\DevelopmentScopeViolation When the scope does not reach the unit, the development
+     *  is archived, or the function refuses the actor (not allowed, missing or foreign unit: one answer for all).
+     */
+    public function setPayer(Unit $unit, string $payer, DevelopmentScope $scope): bool
+    {
+        if ($unit->isNew()) {
+            throw new LogicException('A unit must be saved before its payer changes.');
+        }
+        $developmentId = (int)$unit->getOriginal('development_id');
+        if (!in_array($payer, self::PAYERS, true)) {
+            return false;
+        }
+        if (!$scope->allows($developmentId)) {
+            throw new DevelopmentScopeViolation();
+        }
+
+        try {
+            return $this->getConnection()->transactional(function () use ($unit, $payer, $developmentId): bool {
+                if (!$this->developmentTakesWrites($developmentId)) {
+                    throw new DevelopmentScopeViolation();
+                }
+                $this->getConnection()->execute(
+                    'SELECT public.unit_set_payer(?, ?)',
+                    [(int)$unit->id, $payer],
+                    ['integer', 'string'],
+                )->fetchAll();
+
+                return true;
+            });
+        } catch (Throwable $e) {
+            for ($previous = $e; $previous !== null; $previous = $previous->getPrevious()) {
+                $state = $previous instanceof PDOException ? ($previous->errorInfo[0] ?? null) : null;
+                if ($state === '42501') {
+                    throw new DevelopmentScopeViolation();
+                }
+                if ($state === '22023') {
+                    return false;
+                }
+            }
+
+            throw $e;
+        }
     }
 
     /**
