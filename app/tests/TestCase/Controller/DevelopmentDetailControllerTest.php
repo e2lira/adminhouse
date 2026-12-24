@@ -268,6 +268,38 @@ class DevelopmentDetailControllerTest extends DatabaseTestCase
         $this->assertBankShown(self::BANK_A);
     }
 
+    /**
+     * @return array<string, array{int, int|null}> Offsets of an assignment that does not cover today.
+     */
+    public static function periodsNotCoveringToday(): array
+    {
+        return ['starts tomorrow' => [1, null], 'ended yesterday' => [-60, -1]];
+    }
+
+    #[DataProvider('periodsNotCoveringToday')]
+    public function testAnAccountantAssignmentGivesBankDataOnlyWhileInForce(int $starts, ?int $ends): void
+    {
+        $user = $this->signInWith('data_entry');
+        $this->assignRole($user, 'accountant', $this->devA, $starts, $ends);
+
+        $this->get($this->url($this->devA));
+
+        $this->assertResponseOk();
+        $this->assertBankOmitted(self::BANK_A);
+        $this->carrySession();
+
+        // Control: the same assignment, once in force today, shows the bank data.
+        $this->db()->execute(
+            'UPDATE role_assignments SET starts_on = ?, ends_on = NULL WHERE user_id = ? AND role_id = ?',
+            [$this->businessDay(), $user, $this->roleId('accountant')],
+        );
+
+        $this->get($this->url($this->devA));
+
+        $this->assertResponseOk();
+        $this->assertBankShown(self::BANK_A);
+    }
+
     public function testTheSuperAdministratorSeesEverything(): void
     {
         $this->signInWith('super_administrator');
@@ -279,7 +311,15 @@ class DevelopmentDetailControllerTest extends DatabaseTestCase
         $this->assertBankShown(self::BANK_B);
     }
 
-    #[DataProvider('viewers')]
+    /**
+     * @return array<string, array{string, bool}> Role and whether it reads bank data.
+     */
+    public static function archivedViewers(): array
+    {
+        return self::viewers() + ['super_administrator' => ['super_administrator', true]];
+    }
+
+    #[DataProvider('archivedViewers')]
     public function testAnArchivedDevelopmentIsShownWithTheSameRules(string $role, bool $readsBank): void
     {
         $this->archive($this->devA);
@@ -303,6 +343,76 @@ class DevelopmentDetailControllerTest extends DatabaseTestCase
         $this->assertResponseContains('Datos bancarios');
         // Address, phone, RFC, bank name and bank account.
         $this->assertSame(5, substr_count((string)$this->_response->getBody(), 'Sin dato'));
+    }
+
+    /**
+     * @return array<string, string> Every label of the page and the text of the value next to it.
+     */
+    private function labelledValues(): array
+    {
+        $values = [];
+        foreach ($this->htmlNodes('//dt') as $label) {
+            $name = trim($label->textContent);
+            $value = $this->htmlNodes('//dt[.="' . $name . '"]/following-sibling::dd[1]');
+            $this->assertCount(1, $value, $name);
+            $values[$name] = trim($value[0]->textContent);
+        }
+
+        return $values;
+    }
+
+    /**
+     * @return array<string, string> Label and value of the page of development A with every field filled.
+     */
+    private function filledPage(): array
+    {
+        return [
+            'Tipo' => 'Condominio',
+            'Nombre de la sección' => 'Torre',
+            'Nombre del número' => 'Departamento',
+            'Dirección' => self::PUBLIC_A[0],
+            'Teléfono' => self::PUBLIC_A[1],
+            'RFC' => self::PUBLIC_A[2],
+            'Estado' => 'Activo',
+            'Banco' => self::BANK_A[0],
+            'Cuenta bancaria' => self::BANK_A[1],
+        ];
+    }
+
+    public function testEveryValueIsShownUnderItsOwnLabel(): void
+    {
+        $this->signInWith('accountant');
+
+        $this->get($this->url($this->devA));
+
+        $this->assertResponseOk();
+        $this->assertSame($this->filledPage(), $this->labelledValues());
+    }
+
+    /**
+     * @return array<string, array{string, string}> Column and its label.
+     */
+    public static function nullableFields(): array
+    {
+        return [
+            'address' => ['address', 'Dirección'],
+            'phone' => ['phone', 'Teléfono'],
+            'rfc' => ['rfc', 'RFC'],
+            'bank_name' => ['bank_name', 'Banco'],
+            'bank_account' => ['bank_account', 'Cuenta bancaria'],
+        ];
+    }
+
+    #[DataProvider('nullableFields')]
+    public function testOnlyTheEmptyFieldIsShownAsMissing(string $column, string $label): void
+    {
+        $this->db()->execute('UPDATE developments SET ' . $column . ' = NULL WHERE id = ?', [$this->devA]);
+        $this->signInWith('accountant');
+
+        $this->get($this->url($this->devA));
+
+        $this->assertResponseOk();
+        $this->assertSame(array_replace($this->filledPage(), [$label => 'Sin dato']), $this->labelledValues());
     }
 
     public function testStoredValuesAreEscaped(): void
@@ -457,28 +567,45 @@ class DevelopmentDetailControllerTest extends DatabaseTestCase
     }
 
     /**
-     * @return array<string, array{string, list<string>}> Role and the screens its detail page links.
+     * @return array<string, array{string, bool, bool, list<string>}> Role, read-only assignment, archived development
+     *  and the screens the detail page links.
      */
     public static function linksByRole(): array
     {
+        $all = ['/units', '/people', '/edit', '/role-assignments'];
+        $administrator = ['/units', '/people', '/role-assignments'];
+        $readers = ['/units', '/people'];
+
         return [
-            'super_administrator' => ['super_administrator', ['/units', '/people', '/edit', '/role-assignments']],
-            'administrator' => ['administrator', ['/units', '/people', '/role-assignments']],
-            'accountant' => ['accountant', ['/units', '/people']],
-            'data_entry' => ['data_entry', ['/units', '/people']],
-            'supervisor' => ['supervisor', ['/units', '/people']],
+            'super_administrator' => ['super_administrator', false, false, $all],
+            'administrator' => ['administrator', false, false, $administrator],
+            // Role assignments are a write code, which a read-only assignment does not keep.
+            'read-only administrator' => ['administrator', true, false, $readers],
+            'administrator, archived development' => ['administrator', false, true, $administrator],
+            'accountant' => ['accountant', false, false, $readers],
+            'data_entry' => ['data_entry', false, false, $readers],
+            'supervisor' => ['supervisor', false, false, $readers],
         ];
     }
 
     /**
      * @param string $role Role code.
+     * @param bool $readOnly Whether the assignment is read-only.
+     * @param bool $archived Whether the development is archived.
      * @param list<string> $screens Screens linked.
      * @return void
      */
     #[DataProvider('linksByRole')]
-    public function testEachRoleIsOfferedOnlyLinksItMayFollow(string $role, array $screens): void
-    {
-        $this->signInWith($role);
+    public function testEachRoleIsOfferedOnlyLinksItMayFollow(
+        string $role,
+        bool $readOnly,
+        bool $archived,
+        array $screens,
+    ): void {
+        if ($archived) {
+            $this->archive($this->devA);
+        }
+        $this->signInWith($role, readOnly: $readOnly);
 
         $this->get($this->url($this->devA));
 

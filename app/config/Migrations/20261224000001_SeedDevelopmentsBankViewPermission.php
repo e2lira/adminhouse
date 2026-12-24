@@ -11,7 +11,8 @@ use Migrations\BaseMigration;
  * assignment keeps it, and an archived development stays readable.
  *
  * The rule is enforced by the application only: row-level security is per row, so the columns stay readable to any
- * session that may read the development. `down()` removes only the rows this migration adds.
+ * session that may read the development. `down()` removes the permission and every grant of it, including grants added
+ * by hand.
  */
 class SeedDevelopmentsBankViewPermission extends BaseMigration
 {
