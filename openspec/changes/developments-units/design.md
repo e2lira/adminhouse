@@ -148,7 +148,7 @@ Not changes of behavior: two outcomes of the people UPDATE policy that a reviewe
 
 Accepted, not changed. A person shared with a development the editor cannot manage (or linked to an archived one) is shown an edit form, and the save is refused with one generic message ("No tienes permiso para modificar los datos de esta persona."). The refusal tells the editor that this person cannot be changed by them, so it hints that some link they cannot see exists; it never says which development, how many links or why. The alternative (hiding the edit action) would need the application to read links the database deliberately hides, which is worse. The message is the same for an archived linked development and for a shared person, and the 404 for a person that is not linked to the development of the URL stays identical to a missing one.
 
-### A5 (PR 5a, orchestrator decision consistent with A1 and A2; user to confirm or override): occupancy reads follow `people.view`
+### A5 (PR 5a, consistent with A1 and A2; confirmed by the user on 2026-11-20): occupancy reads follow `people.view`
 
 Amends task 12.6 (and the Schema row of occupancies), which said SELECT via `dev_ids()`. An occupancy says who lives in which unit, which is personal data; the user decided twice (A1 `units.view`, A2 `people.view`) that database reads follow the view permission, not any assignment. So:
 
@@ -160,7 +160,7 @@ Amends task 12.6 (and the Schema row of occupancies), which said SELECT via `dev
 - Review round 1 (W1): both exclusion constraints start with `development_id WITH =`. They run before the composite foreign key, so a key on the global `unit_id` alone answered 23P01 for a unit of another development that had a conflicting occupancy and 23503 for one that had not. Now a unit of another development gives the same `occupancies_unit_fkey` answer as a missing unit.
 - Accepted as designed (review S1, S2): `ends_on` has no bound beyond being after `starts_on` (an end in the past is valid, so an occupancy can be ended retroactively); a mistaken same-day row is corrected by the super-administrator, who deletes it and staff recapture. Setting `ends_on` to the value it already has is accepted and changes nothing (an idempotent re-submit); only a different value is refused.
 
-### A6 (PR 5b, orchestrator decision consistent with A1; user to confirm or override): payer history reads follow `units.view`
+### A6 (PR 5b, consistent with A1; confirmed by the user on 2026-11-21): payer history reads follow `units.view`
 
 Fills a gap in AD11 (and task 13.5), which say who writes the history but not who reads it. The spec "Who may read and write" requires `units.view` to read occupancy data, so there is no deviation from the spec; the plan's habit of `dev_ids()` is not used (A1).
 
@@ -170,7 +170,7 @@ Fills a gap in AD11 (and task 13.5), which say who writes the history but not wh
 - `unit_set_payer`: super or the unit's development in `permission_dev_ids('occupancies.manage')`. A missing unit, a unit of another development and a caller without the right all raise the same SQLSTATE 42501 with the same message (no id in it); the payer is validated after that check (22023), so a bad payer reveals nothing about a unit either. Setting the current value again is a no-op (no row touched, no history row). Like every managed write, `permission_dev_ids` drops an archived development for staff, while the super-administrator is not narrowed at the database level (A3); layer 1 (PR 5c) refuses it for everyone.
 - Accepted as designed: (1) every unit now has at least one history row, and the foreign key is `ON DELETE RESTRICT`, so no unit can be deleted, not even by the super-administrator (SQLSTATE 23001); units are deactivated (D4). Two earlier tests that deleted a unit were updated. (2) Rolling the migration back drops `units.payer`, so stored payers are lost; going forward again backfills one row per unit with the default `owner`, no user, and the unit's `created` time. (3) `changed_by_user_id` is NULL outside a request (migration, job, owner login); it comes from `session_user_id()`, which trusts the request-scoped setting like every policy. (4) The owner of the table could still drop the trigger or the table; no application login can. (5) The append-only trigger is statement level, so even an UPDATE or DELETE that matches no row is refused; TRUNCATE is not covered by it (no application role holds it), and the test cleanup relies on that.
 
-### A7 (PR 5c, reconciles A5 with the spec and the flag): what the application layer asks for occupancy reads and the "no payer" flag
+### A7 (PR 5c, reconciles A5 with the spec and the flag; confirmed by the user on 2026-12-24): what the application layer asks for occupancy reads and the "no payer" flag
 
 Fills the gap between spec line "Reading SHALL follow scope and require `units.view`, with occupant names shown under `people.view`" (task 14.4) and A5 (the database reads occupancies on `people.view` only, with no own-row clause, D7). The user confirmed A5, so the application layer is aligned with it and not the other way round:
 
