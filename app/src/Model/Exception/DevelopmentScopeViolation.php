@@ -6,7 +6,7 @@ namespace App\Model\Exception;
 use RuntimeException;
 
 /**
- * A write targets a development outside the active scope. Controllers answer it as not found (404).
+ * A write targets a development outside the active scope. Controllers show one neutral message for it.
  *
  * The message is fixed on purpose: it never carries ids, names or any row data.
  */

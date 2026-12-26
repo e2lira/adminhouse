@@ -1,6 +1,6 @@
 # Verification Report: developments-units
 
-> Note (2026-12-24): C1 and W4 are resolved by PR 6 (`feat/du-6-development-detail`, design A8). The findings and the verdict below are kept as written at verification time; they have not been re-verified.
+> Note (2026-12-24): C1 and W4 are resolved by PR 6 (`feat/du-6-development-detail`, design A8). The findings and the verdict below are kept as written at verification time. **Current verdict: PASS WITH WARNINGS**, see "Re-verification (2026-12-25)" at the end.
 
 | Item | Value |
 |---|---|
@@ -249,3 +249,22 @@ R1 to R12 above must be settled before `sdd-archive` copies these specs into `op
 ## Verdict
 
 **FAIL** on C1 only. The isolation, permission and data-integrity requirements are implemented and covered by passing tests. Once C1 and the unconfirmed reconciliation items (R6, R9 to R12) are decided and the specs updated, a re-verification limited to those points should suffice.
+
+## Re-verification (2026-12-25)
+
+Limited to C1, W1 to W4, A8 and R1 to R12, as the verdict above asked. Branch `docs/developments-units-spec-reconciliation`, first at `4f93d1b`, then at `2b0d3fc` (`develop` `d10aa5b` plus specs, tests and one docblock).
+
+**Verdict: PASS WITH WARNINGS** (0 CRITICAL, 1 WARNING).
+
+| Item | Result |
+|---|---|
+| C1, W4, R12 | Resolved by PR 6 (design A8): detail page, bank data by `developments_bank.view`, links by permission |
+| R1 to R5, R7, R8 | Specs aligned with A1 to A7 |
+| R6, R9 (W3), R10 (W1), R11 (W2) | Decided by the user on 2026-12-25; specs aligned, design A9 |
+| W6 | Closed: the five specs match the confirmed design |
+
+The first pass failed on one CRITICAL: the new scenario "Own data without the permission" had no test. It also gave three warnings (own shared record not stated, two scenarios partly asserted). The fixes are in `4372cd7` and `2b0d3fc`, and the second pass confirmed them.
+
+Tests: first pass `OK (180 tests, 1165 assertions)` (filtered evidence run); second pass `OK (104 tests, 648 assertions)` (`PeopleControllerTest` and `UnitPayerControllerTest`). The full suite was not run locally on this branch; GitHub Actions passed it on `d10aa5b`.
+
+Remaining: W5 (no TDD evidence table in apply-progress; the RED and GREEN evidence is in `docs/test-results.md`). Not a scenario and tested at table level only: a holder of `people.manage` editing their own shared record. The open items listed above (security review of 4a to 5c, browser flow, E2E tool) stay open.

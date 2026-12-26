@@ -547,6 +547,26 @@ class PeopleControllerTest extends DatabaseTestCase
         $this->assertNull($this->personRow('Cambiada'));
     }
 
+    /**
+     * Design A9: the database lets a user change their own person, but the screens still ask for `people.manage`.
+     */
+    #[DataProvider('writeRefused')]
+    public function testAUserWithoutThePermissionCannotEditEvenTheirOwnPerson(string $role, bool $readOnly): void
+    {
+        $person = $this->createPerson('Ana de Norte', [$this->devA]);
+        $user = $this->signInWith($role, $readOnly);
+        $this->db()->execute('UPDATE users SET person_id = ? WHERE id = ?', [$person, $user]);
+
+        $this->get($this->base($this->devA) . '/' . $person . '/edit');
+        $this->assertResponseCode(403);
+
+        $this->enableCsrfToken();
+        $this->post($this->base($this->devA) . '/' . $person . '/edit', $this->payload(['name' => 'Cambiada']));
+        $this->assertResponseCode(403);
+        $this->assertNotNull($this->personRow('Ana de Norte'));
+        $this->assertNull($this->personRow('Cambiada'));
+    }
+
     public function testForeignAndMissingPeopleAnswerTheSame404(): void
     {
         $foreign = $this->createPerson('Beto de Sur', [$this->devB]);
@@ -638,6 +658,22 @@ class PeopleControllerTest extends DatabaseTestCase
         $this->assertResponseOk();
         $this->assertResponseContains(self::REFUSED);
         $this->assertNull($this->personRow('Carla cambiada'));
+    }
+
+    public function testTheSuperAdministratorEditsThatPersonThroughTheActiveDevelopment(): void
+    {
+        $archived = $this->createDevelopment('Residencial Archivo');
+        $person = $this->createPerson('Carla compartida', [$this->devA, $archived]);
+        $root = $this->signInAs('root');
+        $this->assignRole($root, 'super_administrator', null);
+        $this->archive($archived);
+        $this->enableCsrfToken();
+
+        $this->post($this->base($this->devA) . '/' . $person . '/edit', $this->payload(['name' => 'Carla cambiada']));
+
+        $this->assertRedirect($this->base($this->devA));
+        $this->assertNotNull($this->personRow('Carla cambiada'));
+        $this->assertSame([$this->devA, $archived], $this->linksOf($person));
     }
 
     public function testEditInAnArchivedDevelopmentIsRefusedAndNothingChanges(): void

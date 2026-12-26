@@ -139,7 +139,7 @@ Extends A1 to `people` and `person_developments`, which are not managed-domain t
 
 Not changes of behavior: two outcomes of the people UPDATE policy that a reviewer may find surprising, now pinned by tests in `PeopleTableTest`.
 
-- Own row of a shared person (AD8): the update policy is `is_super OR id = person_id() OR person_in_permission_scope(id, 'people.manage')`. The own-row branch does not look at the person's links, so a user whose own person is linked to a development they do not manage can still edit that person, as the spec "Editing people" says ("the person themself"). The layer-1 read still has to reach the person under the user's scope (`testAUserMayEditTheirOwnSharedPerson`).
+- Own row of a shared person (AD8): the update policy is `is_super OR id = person_id() OR person_in_permission_scope(id, 'people.manage')`. The own-row branch does not look at the person's links, so a user whose own person is linked to a development they do not manage can still edit that person, as the spec "Editing people" says. The layer-1 read still has to reach the person under the user's scope (`testAUserMayEditTheirOwnSharedPerson`).
 - Super-administrator and an archived linked development (AD7): `permission_dev_ids` drops an archived development for every write code, which is why no editor can change a person linked to one (S-3). The super-administrator is not narrowed by `permission_dev_ids` (`is_super` short-circuits), so they can edit such a person; this matches AD7, where they are the only actor who can also unarchive (`testTheSuperAdministratorEditsAPersonLinkedToAnArchivedDevelopment`). The people screens still refuse writes in an archived development of the URL to everyone, the super-administrator included (W-E, entity policy).
 - Deleting: `PeopleTable::delete()` throws `LogicException`; no route exists and the database grants DELETE to the super-administrator only, for maintenance.
 - Text fields: name, email, phone and RFC reject control characters (NUL, bell, line breaks) and bytes that are not UTF-8 as field errors; otherwise PostgreSQL would answer with an error and the request with a 500.
@@ -191,3 +191,12 @@ Fills the viewer half of the spec scenario "Fields persisted". User decision: ba
 - The public fields and the bank fields are two queries. The second runs only when `DevelopmentPolicy::canViewBank` allows, under the `developments_bank.view` scope, so the columns are never selected for other viewers. Without the permission the page has no bank block at all (it never looks like empty bank data).
 - The list keeps its explicit select without private fields and links each name to the detail page. The detail page links to Units (`units.view`), People (`people.view`), edit (`developments.manage`) and role assignments (`role_assignments.manage`), each only for holders in that development.
 - Known limit, not solved here: at the database level `bank_name` and `bank_account` stay readable to any runtime session that may read the development row (the coarse model noted under Schema). The rule of this amendment is enforced in the application layer only.
+
+### A9 (verify findings R6, W1, W2 and W3; decided by the user on 2026-12-25): specs aligned with the application
+
+No code change. The specs now describe what the application does:
+
+- No-payer flag (R6): only active units are flagged. An inactive unit normally has nothing to resolve.
+- Own personal data (R9, W3): no screen in this change for users without `people.manage`. It is deferred to the module that brings resident access (D7), which must also decide which fields a person may change (RFC and email are more sensitive than the phone). The own-row branch of the people UPDATE policy stays.
+- Body `development_id` (R10, W1): screens ignore it and save in the development of the URL. The behavior still throws `DevelopmentScopeViolation` when data with a value different from the scope target reaches the ORM. This supersedes "controller maps to 404" in AD4: controllers show one neutral message for a violation raised at save time.
+- Sections (R11, W2): no route addresses a section, so no 404 exists for reading one. Creating in a foreign development is 404 and a foreign `section_id` is the same field error as a missing one. A future section route must answer 404 outside the scope.
