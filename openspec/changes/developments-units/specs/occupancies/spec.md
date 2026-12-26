@@ -135,7 +135,7 @@ Every change of a unit's payer SHALL append a row to `unit_payer_changes` (unit,
 
 ### Requirement: Who may read and write
 
-Reading occupancies, occupant names and the responsible person SHALL follow scope and require both `units.view` and `people.view`; the payer history SHALL require `units.view`. Creating and ending occupancies and changing the payer SHALL require `occupancies.manage` together with both view permissions (administrator and data_entry, D6) or the super-administrator, and a development that is not archived. Other roles, read-only assignments and resident-only users MUST be refused. Background jobs have no write rights on these tables. Records of other developments answer 404 without metadata.
+Reading occupancies, occupant names and the responsible person SHALL follow scope and require both `units.view` and `people.view`; the payer history SHALL require `units.view`. Creating and ending occupancies and changing the payer SHALL require `occupancies.manage` together with both view permissions (administrator and data_entry, D6) or the super-administrator, and a development that is not archived. Every other role and any read-only assignment MUST be refused these writes, and resident-only users MUST be refused the reads too. Background jobs have no write rights on these tables. Records of other developments answer 404 without metadata.
 
 #### Scenario: Resident read
 - GIVEN a user whose only role is resident of A

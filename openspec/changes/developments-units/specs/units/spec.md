@@ -16,7 +16,7 @@ A development MAY have sections (tower, street, block). A section belongs to exa
 - THEN it is stored with `development_id` of A
 
 #### Scenario: Cross-development section
-- GIVEN a user of A
+- GIVEN a user who manages units in A only
 - WHEN they try to create a section in B
 - THEN the response is 404 without metadata
 
@@ -78,7 +78,7 @@ A unit SHALL carry an active/inactive flag, active by default. Inactive units re
 
 ### Requirement: Units without a payer
 
-A unit MAY exist with no owner and no payer (for example an unsold lot). The UI SHALL flag active units with no payer, for users who may read occupancies in that development; no payer means no current primary occupancy of the unit's payer role (see occupancies). The flag lands with occupancies (slice 5); before that, units are created without it.
+A unit MAY exist with no owner and no payer (for example an unsold lot). The UI SHALL flag active units with no payer, for users who may read occupancies in that development; no payer means no current primary occupancy of the unit's payer role (see occupancies).
 
 #### Scenario: Flagged unit
 - GIVEN an active unit with no current primary occupancy of its payer role

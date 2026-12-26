@@ -40,7 +40,7 @@ A record of a development outside the user's scope SHALL be reported as not foun
 - THEN each answers 404
 
 #### Scenario: Sections of another development
-- GIVEN a user of A and a section of B
+- GIVEN a user who manages units in A only, and a section of B
 - WHEN the user tries to create a section in B, or submits a unit of A with that section
 - THEN creating answers 404, and the unit is rejected with the same field error as a section that does not exist
 
@@ -102,4 +102,4 @@ Existing Table classes over development-scoped data SHALL use the behaviour; tod
 
 ### Requirement: Permission seeds
 
-New permission codes (`developments.manage`, `developments_bank.view`, `units.manage`, `people.view`, `people.manage`, `occupancies.manage`) SHALL be seeded in the same slice as the code that checks them, with a `down()` that removes only the rows it added, and the role matrix test SHALL be updated in that slice.
+New permission codes (`developments.manage`, `developments_bank.view`, `units.manage`, `people.view`, `people.manage`, `occupancies.manage`) SHALL be seeded in the same slice as the code that checks them, with a `down()` that removes only its own codes and every grant of them, and the role matrix test SHALL be updated in that slice.
