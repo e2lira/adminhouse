@@ -391,7 +391,13 @@ class RoleAssignmentsControllerTest extends DatabaseTestCase
      */
     public static function unstorableUsernames(): array
     {
-        return ['NUL inside' => ["bo\0b"], 'NUL before more text' => ["bob\0x"], 'not UTF-8' => ["bo\xC3\x28b"]];
+        return [
+            'NUL inside' => ["bo\0b"],
+            'NUL before more text' => ["bob\0x"],
+            'NUL at the end' => ["bob\0"],
+            'NUL at the start' => ["\0bob"],
+            'not UTF-8' => ["bo\xC3\x28b"],
+        ];
     }
 
     #[DataProvider('unstorableUsernames')]

@@ -392,9 +392,10 @@ class RoleAssignmentManager
     {
         // A definer function: the row-level security policies hide users who hold no role in the actor's
         // developments yet, and naming a new grantee is exactly this screen's job (RLS-SEC-001).
+        // Cleaned before it is trimmed: `trim()` would drop a NUL at either end and leave another user's name.
         $id = $this->connection()->execute(
             'SELECT role_assignment_grantee_id(:username)',
-            ['username' => StorableText::clean(trim($username))],
+            ['username' => trim(StorableText::clean($username))],
             ['username' => 'string'],
         )->fetch();
         if ($id === false || $id[0] === null) {
