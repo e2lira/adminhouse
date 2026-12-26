@@ -18,6 +18,7 @@ class SectionsTable extends Table
 {
     use ScopedBulkOperationsTrait;
     use RefusesArchivedDevelopmentTrait;
+    use RefusesControlCharactersTrait;
     use ScopedOperationTrait;
 
     /**
@@ -66,6 +67,7 @@ class SectionsTable extends Table
             ->maxLength('name', self::NAME_MAX)
             ->notEmptyString('name')
             ->notBlank('name');
+        $this->refuseControlCharacters($validator, ['name']);
 
         return $validator;
     }

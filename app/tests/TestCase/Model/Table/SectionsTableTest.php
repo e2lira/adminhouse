@@ -160,6 +160,8 @@ class SectionsTableTest extends DatabaseTestCase
             'empty' => ['', false],
             'blank' => ['   ', false],
             'tab and line break' => ["\t\n", false],
+            'NUL inside' => ["ab\0cd", false], 'bell inside' => ["ab\x07cd", false],
+            'line break inside' => ["ab\ncd", false], 'not UTF-8' => ["ab\xC3\x28cd", false],
             'null' => [null, false],
             'array' => [['x'], false],
         ];

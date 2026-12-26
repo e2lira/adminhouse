@@ -51,6 +51,7 @@ class UnitsController extends AppController
             '_empty' => 'Escribe un valor para «{number}».',
             'notBlank' => 'Escribe un valor para «{number}».',
             'maxLength' => 'No puede tener más de 50 caracteres.',
+            'noControl' => 'No puede contener caracteres de control.',
             '_isUnique' => self::DUPLICATE,
             '_unique' => self::DUPLICATE,
         ],
@@ -80,6 +81,7 @@ class UnitsController extends AppController
         '_isUnique' => 'ya existe una con ese nombre.',
         '_unique' => 'ya existe una con ese nombre.',
         'maxLength' => 'el nombre no puede tener más de 150 caracteres.',
+        'noControl' => 'el nombre no puede contener caracteres de control.',
     ];
 
     /**

@@ -34,6 +34,7 @@ class UnitsTable extends Table
 {
     use ScopedBulkOperationsTrait;
     use RefusesArchivedDevelopmentTrait;
+    use RefusesControlCharactersTrait;
     use ScopedOperationTrait;
 
     /**
@@ -121,6 +122,7 @@ class UnitsTable extends Table
             ->maxLength('number', self::NUMBER_MAX)
             ->notEmptyString('number')
             ->notBlank('number');
+        $this->refuseControlCharacters($validator, ['number']);
 
         $validator
             ->requirePresence('type', 'create')

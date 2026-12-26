@@ -28,6 +28,7 @@ class DevelopmentsController extends AppController
 {
     private const TYPES = ['condominium' => 'Condominio', 'subdivision' => 'Fraccionamiento'];
     private const DEFAULT_TIMEZONE = 'America/Mexico_City';
+    private const NO_CONTROL = 'No puede contener caracteres de control.';
 
     /**
      * @return void
@@ -254,6 +255,11 @@ class DevelopmentsController extends AppController
      */
     private function showForm(Development $development, string $title, string $url): Response
     {
+        foreach ($development->getErrors() as $field => $rules) {
+            if (isset($rules['noControl'])) {
+                $development->setError($field, ['noControl' => self::NO_CONTROL], true);
+            }
+        }
         $types = self::TYPES;
         $this->set(compact('development', 'title', 'url', 'types'));
 
