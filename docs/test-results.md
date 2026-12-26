@@ -192,3 +192,10 @@
   - First full run: `Tests: 2279, Assertions: 13818, Failures: 1`. `UnitPayerSchemaTest` compared `changed_at` (now UTC) with `NOW()`; `BusinessTodayTest` leaves the connection on the server time zone (`RESET TIME ZONE`), and the old local-time value matched by accident. Reproduced with those two classes (1 failure); the two assertions now compare in UTC (`OK (16 tests, 81 assertions)`).
   - Full suite, run alone against the real PostgreSQL test database: `OK (2279 tests, 13822 assertions)`. phpcs clean on touched files.
   - Not verified: GitHub Actions, browser check, PostgreSQL versions other than the local one.
+
+- [2026-12-26] SEC-DU-1 review round 1.
+  - RED: `Tests: 52, Assertions: 120, Failures: 8`: grant dates with an interior NUL (500, 2), invalid UTF-8 username on sign-in and grant (500, 2), `name` + NUL + text signing in or granting as `name` (302, 2), textareas on the development form (1), tab in the address (1). Already passing, kept as guards: a NUL in the middle of a sign-in name (the driver cut it to an unknown name), a date that is not UTF-8, an invalid UTF-8 User-Agent (`mb_substr` already replaced it).
+  - GREEN: the same selection `OK (52 tests, 167 assertions)`.
+  - Mutations, each restored and killed: name or bank account back to textarea; address refusing tabs or accepting any control character; no shape check on grant dates; grantee, sign-in lookup or audit text not cleaned; audit keeping raw bytes; no NUL replacement; no UTF-8 scrub.
+  - Full suite, run alone: `OK (2291 tests, 13909 assertions)`. phpcs clean on touched files.
+  - Correction to the first SEC-DU-1 record: a NUL byte in a unit number, section name or development text was not a 500. The PDO driver cut the value at the NUL and it was saved (302). Invalid UTF-8 was the 500.

@@ -10,20 +10,23 @@ Fixes four of the five low findings of the security review of developments-units
 | Text input | `fix(model)` | `noControl` moved from `PeopleTable` to a shared trait; applied to unit number, section name and development text, with Spanish messages |
 | Database | `fix(db)`, `test(db)` | Payer times in UTC; definer grants narrowed (migration `20261226000001`) |
 | Documentation | `docs(adr)`, `docs` | Two residual risks in ADR-0005, corrected trait docblock, project docs |
+| Review 1: development form | `fix(developments)` | One-line fields are inputs; only the address is a textarea and it accepts tabs |
+| Review 1: sign-in and role grant | `fix(auth)` | NUL in a grant date was a 500; an unstorable username is answered like an unknown one |
 
 ## How to review
 
 1. The "Accepted residual risks" section of `docs/adr/ADR-0005-multi-development-rbac-design.md`.
 2. `app/config/Migrations/20261226000001_HardenPayerTimesAndDefinerGrants.php`: the function bodies are those of `20261125000001`; only the two clock expressions differ.
 3. `app/src/Model/Table/RefusesControlCharactersTrait.php` and its four users.
-4. Tests.
+4. `app/src/Database/StorableText.php` and its three callers (sign-in lookup, sign-in audit, grantee lookup).
+5. Tests.
 
 ## Verification
 
-- `vendor/bin/phpunit` (run alone, real PostgreSQL): `OK (2279 tests, 13822 assertions)`
+- `vendor/bin/phpunit` (run alone, real PostgreSQL): `OK (2291 tests, 13909 assertions)`
 - `vendor/bin/phpcs`: clean on touched files
 - Migrations: applied, rolled back and re-applied on the test database (test and hand mutations)
-- Security review: this PR is the outcome of the review; the fixes themselves have not had a second review
+- Security review: this PR is the outcome of the review; two independent reviews of the fixes found no critical; their points are applied, and those changes have not been reviewed again
 - Manual checks: none
 - Not verified: GitHub Actions, any browser flow, PostgreSQL versions other than the local one, the development database migration
 
@@ -41,7 +44,11 @@ No new table and no policy change. Migration `20261226000001`:
 
 ## Deployment and setup notes
 
-Run `bin/cake migrations migrate -c migrations`. No provisioning step and no new environment variable.
+1. Production keeps `kualitet_owner` NOLOGIN outside migration windows. Re-enable the login first, as `app/bin/provision_db_roles.php` describes (`php bin/provision_db_roles.php --owner-login`, run with a PostgreSQL superuser).
+2. Run `bin/cake migrations migrate -c migrations`.
+3. Disable the login again: `ALTER ROLE kualitet_owner NOLOGIN`.
+
+No new environment variable. The one-line development fields are now inputs instead of textareas; a stored value that already holds a line break would lose it when that development is saved again.
 
 ## Known limits and follow-ups
 
@@ -50,8 +57,10 @@ Run `bin/cake migrations migrate -c migrations`. No provisioning step and no new
 - Other definer functions (authentication, `person_create`) still store `now()` in `timestamp` columns, so they follow the session time zone; not part of this finding.
 - `RowLevelSecurity::managedDomainTable` still grants the definer role every command, so that old migrations replay unchanged; a new table must narrow it (noted in its docblock).
 - A new definer function that uses `sections`, `units` or `occupancies` must be granted what it needs.
-- The development form renders every text column as a textarea; only the address accepts line breaks. Its other validation messages are still in English.
-- Size: about 450 changed lines in `app/`, more than half of them tests.
+- The development form's validation messages, other than the control character one, are still in English.
+- The PDO driver cuts a string parameter at its first NUL byte. Validated fields refuse NUL and the username lookups replace it; a new free-text parameter needs one or the other.
+- Before this branch a NUL in a unit number, section name or development text was saved cut off (not a 500, as the commit message of `fix(model)` says); invalid UTF-8 was the 500.
+- Size: about 650 changed lines in `app/`, about 270 of them outside tests.
 - Stacked on `docs/archive-developments-units`.
 
 ## Checklist
