@@ -180,7 +180,8 @@ class UnitPayerSchemaTest extends DatabaseTestCase
         $this->assertSame([['owner', null]], $this->history($unit));
 
         $row = $this->db()->execute(
-            'SELECT development_id, changed_at >= NOW() - INTERVAL \'1 minute\', changed_at <= clock_timestamp()
+            'SELECT development_id, changed_at >= (NOW() AT TIME ZONE \'UTC\') - INTERVAL \'1 minute\',
+                    changed_at <= clock_timestamp() AT TIME ZONE \'UTC\'
              FROM unit_payer_changes WHERE unit_id = ?',
             [$unit],
         )->fetch();
@@ -212,7 +213,7 @@ class UnitPayerSchemaTest extends DatabaseTestCase
             $connection->execute('SELECT pg_sleep(0.05)');
             $connection->execute("UPDATE units SET payer = 'tenant' WHERE id = ?", [$unit]);
             $later = $connection->execute(
-                "SELECT changed_at > NOW()::timestamp FROM unit_payer_changes WHERE unit_id = ? AND payer = 'tenant'",
+                "SELECT changed_at > NOW() AT TIME ZONE 'UTC' FROM unit_payer_changes WHERE unit_id = ? AND payer = 'tenant'",
                 [$unit],
             )->fetch()[0];
             $connection->commit();
