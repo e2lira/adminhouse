@@ -102,7 +102,7 @@ The module SHALL answer "current occupants of a unit" (owners and tenants whose 
 
 ### Requirement: Responsible payer
 
-Each unit SHALL record its payer as a role, `owner` (default) or `tenant`, changeable at any time through the `unit_set_payer` definer function only. The responsible person is the current primary occupancy of that role. A unit has "no payer" when it has no current primary occupancy of its payer role; it MAY stay so (D5). The payer snapshot on charges is out of scope.
+Each unit SHALL record its payer as a role, `owner` (default) or `tenant`, changeable at any time through the `unit_set_payer` definer function only. The responsible person is the current primary occupancy of that role. A unit has "no payer" when it has no current primary occupancy of its payer role; it MAY stay so (D5). The "no payer" flag marks active units only, and only for users who may read occupancies in that development. The payer snapshot on charges is out of scope.
 
 #### Scenario: Set payer
 - GIVEN unit U with a current primary owner and payer `owner`
@@ -115,8 +115,8 @@ Each unit SHALL record its payer as a role, `owner` (default) or `tenant`, chang
 - THEN U records `tenant` and the responsible person is the primary tenant
 
 #### Scenario: Unit without payer
-- GIVEN a unit with payer `tenant` and no current primary tenant, or a unit with no occupancy
-- WHEN it is listed
+- GIVEN an active unit with payer `tenant` and no current primary tenant, or an active unit with no occupancy
+- WHEN a user who may read occupancies lists it
 - THEN it is flagged "no payer" (D5)
 
 ### Requirement: Payer change history
@@ -135,12 +135,17 @@ Every change of a unit's payer SHALL append a row to `unit_payer_changes` (unit,
 
 ### Requirement: Who may read and write
 
-Reading SHALL follow scope and require `units.view`, with occupant names shown under `people.view`. Creating and ending occupancies and changing the payer SHALL require `occupancies.manage` (administrator and data_entry, D6) or the super-administrator. Other roles, read-only assignments and resident-only users MUST be refused. Background jobs have no write rights on these tables. Records of other developments answer 404 without metadata.
+Reading occupancies, occupant names and the responsible person SHALL follow scope and require both `units.view` and `people.view`; the payer history SHALL require `units.view`. Creating and ending occupancies and changing the payer SHALL require `occupancies.manage` together with both view permissions (administrator and data_entry, D6) or the super-administrator, and a development that is not archived. Other roles, read-only assignments and resident-only users MUST be refused. Background jobs have no write rights on these tables. Records of other developments answer 404 without metadata.
 
 #### Scenario: Resident read
 - GIVEN a user whose only role is resident of A
 - WHEN they request occupancies of a unit of A
 - THEN the action is refused
+
+#### Scenario: Unit reader without people access
+- GIVEN a user of A who holds `units.view` but not `people.view`
+- WHEN they open the unit list or a unit of A
+- THEN no occupant, responsible person or "no payer" flag is shown, and the payer history is
 
 #### Scenario: data_entry writes
 - GIVEN a data_entry user of A
@@ -168,7 +173,7 @@ Creating or ending an occupancy MUST NOT create users, send invitations, or crea
 
 ### Requirement: Database enforcement
 
-Occupancies and `unit_payer_changes` SHALL have RLS policies and tests per role, including data_entry allow and deny, cross-development reads and writes, and boundary-day tests for the period conversion. The `btree_gist` extension SHALL be provisioned by the provisioning script and CI; the migration MUST fail loudly if it is absent.
+Occupancies and `unit_payer_changes` SHALL have RLS policies and tests per role (occupancies are read under `people.view`, the payer history under `units.view`), including data_entry allow and deny, cross-development reads and writes, and boundary-day tests for the period conversion. The `btree_gist` extension SHALL be provisioned by the provisioning script and CI; the migration MUST fail loudly if it is absent.
 
 #### Scenario: Extension missing
 - GIVEN a database without `btree_gist`

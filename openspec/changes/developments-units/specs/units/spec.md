@@ -16,8 +16,8 @@ A development MAY have sections (tower, street, block). A section belongs to exa
 - THEN it is stored with `development_id` of A
 
 #### Scenario: Cross-development section
-- GIVEN a user of A and a section of B
-- WHEN the user requests it
+- GIVEN a user of A
+- WHEN they try to create a section in B
 - THEN the response is 404 without metadata
 
 ### Requirement: Unit identity
@@ -37,7 +37,7 @@ A unit SHALL have an optional section, a number and a type (apartment, house or 
 #### Scenario: Section from another development
 - GIVEN a unit being created in A
 - WHEN it references a section of B
-- THEN it is rejected
+- THEN it is rejected with the same field error as a section that does not exist
 
 ### Requirement: Mixed unit types
 
@@ -78,12 +78,17 @@ A unit SHALL carry an active/inactive flag, active by default. Inactive units re
 
 ### Requirement: Units without a payer
 
-A unit MAY exist with no owner and no payer (for example an unsold lot). The UI SHALL flag units with no payer, meaning no current primary occupancy of the unit's payer role (see occupancies). The flag lands with occupancies (slice 5); before that, units are created without it.
+A unit MAY exist with no owner and no payer (for example an unsold lot). The UI SHALL flag active units with no payer, for users who may read occupancies in that development; no payer means no current primary occupancy of the unit's payer role (see occupancies). The flag lands with occupancies (slice 5); before that, units are created without it.
 
 #### Scenario: Flagged unit
-- GIVEN a unit with no current primary occupancy of its payer role
-- WHEN the unit list is shown
+- GIVEN an active unit with no current primary occupancy of its payer role
+- WHEN the unit list is shown to a user who may read occupancies
 - THEN the unit carries a visible "no payer" flag
+
+#### Scenario: Inactive unit
+- GIVEN an inactive unit with no current primary occupancy of its payer role
+- WHEN the unit list is shown
+- THEN the unit carries no "no payer" flag
 
 #### Scenario: Creating an unowned unit
 - GIVEN a data_entry user
@@ -101,7 +106,7 @@ Unit screens SHALL use the development's section and number labels (AC-MD-3, scr
 
 ### Requirement: Who may read and write
 
-Reading SHALL require `units.view`. Creating, editing and (de)activating units SHALL require `units.manage`, held by administrator and data_entry. Other roles, and read-only assignments, MUST be refused writes. Units and sections are never deleted through the application; at the database DELETE is allowed only to the super-administrator. The resident role loses `units.view` in this change (AD13) and is refused unit reads until the resident lifecycle (D7).
+Reading SHALL require `units.view`. Creating, editing and (de)activating units SHALL require `units.manage`, held by administrator and data_entry. Other roles, and read-only assignments, MUST be refused writes. Units and sections are never deleted through the application; at the database, deleting a section is allowed only to the super-administrator, and a unit cannot be deleted by anyone because its payer history refers to it. The resident role loses `units.view` in this change (AD13) and is refused unit reads until the resident lifecycle (D7).
 
 #### Scenario: Resident read
 - GIVEN a user whose only role is resident of A

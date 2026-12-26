@@ -32,7 +32,7 @@ Create, edit, archive and unarchive of a development SHALL be allowed only to th
 
 ### Requirement: Archive instead of delete
 
-A development SHALL be archived, never deleted. No delete route or action SHALL exist in the application, and the archive state SHALL be stored. Archived developments MUST keep all related data. RLS on `developments` is unchanged, so the super-administrator could still delete at SQL level; a development with sections or units is blocked by foreign keys. Writes to units, sections, people and occupancies of an archived development SHALL be refused by policy; only the super-administrator may unarchive.
+A development SHALL be archived, never deleted. No delete route or action SHALL exist in the application, and the archive state SHALL be stored. Archived developments MUST keep all related data. RLS on `developments` is unchanged, so the super-administrator could still delete at SQL level; a development with sections or units is blocked by foreign keys. Writes to units, sections, people and occupancies of an archived development SHALL be refused by policy, for the super-administrator too; only the super-administrator may unarchive. A person linked both to an archived development and to an active one can still be edited through the active one, by the super-administrator only.
 
 #### Scenario: Archiving
 - GIVEN a super-administrator and a development with units
@@ -48,6 +48,11 @@ A development SHALL be archived, never deleted. No delete route or action SHALL 
 - GIVEN an archived development A and its administrator or data_entry user
 - WHEN they try to create or edit a unit, person or occupancy of A
 - THEN the action is refused
+
+#### Scenario: Person shared with an archived development
+- GIVEN a person linked to archived development A and active development B
+- WHEN the super-administrator edits that person through B
+- THEN it is saved, while an administrator of A and B is refused
 
 ### Requirement: Profile fields
 

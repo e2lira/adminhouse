@@ -27,7 +27,7 @@ Every query on a development-owned table SHALL be restricted by `DevelopmentScop
 
 ### Requirement: Cross-development access answers not found
 
-A record of a development outside the user's scope SHALL be reported as not found (HTTP 404) with no data and no metadata about its existence, for every record type (AC-MD-1).
+A record of a development outside the user's scope SHALL be reported as not found (HTTP 404) with no data and no metadata about its existence, for every record type that a route addresses (AC-MD-1). Sections have no route of their own: they are created under a development and chosen on the unit form. A route that addresses a section, if one is ever added, SHALL answer 404 for a section outside the scope.
 
 #### Scenario: Reading another development's record
 - GIVEN a user with a role only in development A and a unit of development B
@@ -36,16 +36,26 @@ A record of a development outside the user's scope SHALL be reported as not foun
 
 #### Scenario: Every type is covered
 - GIVEN automated tests per record type
-- WHEN each of developments, sections, units, people and occupancies of B is requested by a user of A
+- WHEN each of developments, units, people and occupancies of B is requested by a user of A
 - THEN each answers 404
+
+#### Scenario: Sections of another development
+- GIVEN a user of A and a section of B
+- WHEN the user tries to create a section in B, or submits a unit of A with that section
+- THEN creating answers 404, and the unit is rejected with the same field error as a section that does not exist
 
 ### Requirement: Scope on writes
 
-On create, `development_id` SHALL be set from the active scope target. A request body carrying a `development_id` different from the scope target MUST throw `DevelopmentScopeViolation` before marshalling (answered as 404). A write targeting a development outside the scope MUST be refused, and an existing record's `development_id` MUST NOT be changed through the application. Validation rules that query the database SHALL run under the scope of the save. Bulk `updateAll`/`deleteAll` on scoped tables MUST throw.
+On create, `development_id` SHALL be set from the active scope target. Screens SHALL take the development from the URL only and SHALL ignore a `development_id` in the request body. At the ORM layer, data carrying a `development_id` different from the scope target MUST throw `DevelopmentScopeViolation` before marshalling. A write targeting a development outside the scope MUST be refused, and an existing record's `development_id` MUST NOT be changed through the application. Validation rules that query the database SHALL run under the scope of the save. Bulk `updateAll`/`deleteAll` on scoped tables MUST throw.
 
 #### Scenario: Write into a foreign development
 - GIVEN a data_entry user of development A
 - WHEN the user submits a unit for A whose body carries `development_id` of B
+- THEN the value is ignored, the unit is stored in A and nothing is stored in B
+
+#### Scenario: Foreign development at the ORM layer
+- GIVEN application code that marshals data for A
+- WHEN the data carries `development_id` of B
 - THEN `DevelopmentScopeViolation` is thrown and nothing is stored
 
 #### Scenario: Bulk update
@@ -69,12 +79,17 @@ Querying a scoped table with no active scope SHALL throw; it MUST NOT return all
 
 ### Requirement: Resident data protection at the application layer
 
-Because database RLS cannot sub-scope residents (`dev_ids()` includes their developments), the application layer SHALL refuse a user who holds only a resident role any read of units, occupancies or people in this change: the resident role loses `units.view` (AD13, user-confirmed 2026-11-18) and holds neither `people.view` nor `occupancies.manage`. The resident sub-scope returns with the deferred resident lifecycle (D7). Tests SHALL document the coarse database behaviour.
+The application layer SHALL refuse a user who holds only a resident role any read of units, occupancies or people in this change: the resident role loses `units.view` (AD13, user-confirmed 2026-11-18) and holds neither `people.view` nor `occupancies.manage`. The resident sub-scope returns with the deferred resident lifecycle (D7). The database SHALL refuse the same reads, because its read policies follow the view permissions and not any assignment: a resident-only session reads no unit, occupancy or payer history, and of people only its own record.
 
 #### Scenario: Resident-only user
 - GIVEN a user whose only role is resident of development A
 - WHEN they request the unit list, a unit, an occupancy or a person record (including RFC) of A
 - THEN the application refuses it
+
+#### Scenario: Resident-only database session
+- GIVEN a database session as a user whose only role is resident of A
+- WHEN it selects units, occupancies, payer history and people of A
+- THEN only the user's own person is returned
 
 ### Requirement: Retrofit of existing scoped tables
 
@@ -87,4 +102,4 @@ Existing Table classes over development-scoped data SHALL use the behaviour; tod
 
 ### Requirement: Permission seeds
 
-New permission codes (`developments.manage`, `units.manage`, `people.view`, `people.manage`, `occupancies.manage`) SHALL be seeded in the same slice as the code that checks them, with a `down()` that removes only the rows it added, and the role matrix test SHALL be updated in that slice.
+New permission codes (`developments.manage`, `developments_bank.view`, `units.manage`, `people.view`, `people.manage`, `occupancies.manage`) SHALL be seeded in the same slice as the code that checks them, with a `down()` that removes only the rows it added, and the role matrix test SHALL be updated in that slice.

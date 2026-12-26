@@ -79,7 +79,7 @@ Reading people SHALL require `people.view` (administrator, accountant, data_entr
 
 ### Requirement: Editing people
 
-Editing a person's data SHALL be allowed to the person themself, the super-administrator, and holders of `people.manage` (administrator, data_entry) when the person has at least one development link and EVERY linked development is one where the editor holds `people.manage` (`person_in_permission_scope`, mirroring `person_in_admin_scope`). RLS tests SHALL cover allow and deny per role.
+Editing a person's data SHALL be allowed to the super-administrator and to holders of `people.manage` (administrator, data_entry) when the person has at least one development link and EVERY linked development is one where the editor holds `people.manage` (`person_in_permission_scope`, mirroring `person_in_admin_scope`). The database also allows a person to change their own record, but no screen offers it in this change to users without `people.manage`: it is deferred, with the decision on which fields a person may change, to the module that brings resident access (D7). RLS tests SHALL cover allow and deny per role.
 
 #### Scenario: Administrator edit
 - GIVEN an administrator of A and a person linked only to A
@@ -100,6 +100,11 @@ Editing a person's data SHALL be allowed to the person themself, the super-admin
 - GIVEN an accountant, supervisor or a read-only assignment of A and a person linked only to A
 - WHEN they try to update that person
 - THEN the update is refused
+
+#### Scenario: Own data without the permission
+- GIVEN a user without `people.manage` who has a person record
+- WHEN they try to edit that record through the application
+- THEN the action is refused
 
 #### Scenario: Unlinked editor
 - GIVEN an administrator of A and a person linked only to B

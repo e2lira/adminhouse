@@ -181,6 +181,15 @@ Fills the gap between spec line "Reading SHALL follow scope and require `units.v
 - `UnitsTable::setPayer()` is the only way the application changes a payer: it validates the role, requires the scope to reach the unit's development, re-reads the development under lock and refuses an archived one (second layer behind the policy), then calls `unit_set_payer`. SQLSTATE 42501 (not allowed, missing or foreign unit: one answer) becomes `DevelopmentScopeViolation`; 22023 (invalid payer) becomes `false`.
 - Database errors on `occupancies` are mapped by SQLSTATE and constraint name, never by DETAIL (PostgreSQL hides it under row-level security, and the server language is Spanish): every 23503 (person link or unit) is one generic message on the person field, whether the person is missing or belongs to another development (AD9); 23P01 is a field error (`starts_on` for the per-person overlap, `is_primary` for the second primary); 23514 on an update (the end is already set) is a field error on `ends_on`; 42501 on insert is a `DevelopmentScopeViolation`. 23001 (restrict) cannot happen on these writes: nothing deletes people, units or occupancies through the application.
 
+### A9 (verify findings R6, W1, W2 and W3; decided by the user on 2026-12-25): specs aligned with the application
+
+No code change. The specs now describe what the application does:
+
+- No-payer flag (R6): only active units are flagged. An inactive unit normally has nothing to resolve.
+- Own personal data (R9, W3): no screen in this change. It is deferred to the module that brings resident access (D7), which must also decide which fields a person may change (RFC and email are more sensitive than the phone). The own-row branch of the people UPDATE policy stays.
+- Body `development_id` (R10, W1): screens ignore it and save in the development of the URL. The behavior still throws `DevelopmentScopeViolation` when such a value reaches the ORM. This supersedes "controller maps to 404" in AD4: controllers show one neutral message for a violation raised at save time.
+- Sections (R11, W2): no route addresses a section, so no 404 exists for reading one. Creating in a foreign development is 404 and a foreign `section_id` is the same field error as a missing one. A future section route must answer 404 outside the scope.
+
 ### A8 (PR 6, verify findings C1 and W4; confirmed by the user on 2026-12-24): development detail page and who reads bank data
 
 Fills the viewer half of the spec scenario "Fields persisted". User decision: bank data is visible to administrator and accountant only, plus the super-administrator; the other profile fields follow the spec (every user who can view the development).
