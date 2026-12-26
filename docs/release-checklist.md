@@ -23,3 +23,5 @@ Operational notes for the rollout: re-run `php bin/provision_db_roles.php` befor
 PR 6 (development detail page, 2026-12-24): full suite `OK (2188 tests, 13362 assertions)`, run alone; authorization mutations recorded in `docs/test-results.md`. Rollout: run `bin/cake migrations migrate -c migrations` to seed `developments_bank.view`; without it only the super-administrator sees bank data. GitHub Actions and a browser check are still pending.
 
 PR 6 review round 1 (2026-12-24): full suite `OK (2202 tests, 13556 assertions)`, run alone. No database or rollout change.
+
+Security review of developments-units 4a to 5c (2026-12-26): done by two independent reviewers, database and application. No critical, high or medium findings; five low, four fixed on `fix/security-review-4a-5c` and one accepted (archive race for staff, ADR-0005). Full suite `OK (2279 tests, 13822 assertions)`, run alone. Rollout: run `bin/cake migrations migrate -c migrations` (migration `20261226000001`). GitHub Actions and a browser check are still pending.
