@@ -671,6 +671,24 @@ class DevelopmentManagementControllerTest extends DatabaseTestCase
         $this->assertSame("Calle 1\r\nColonia 2", $this->row('Dos líneas')['address']);
     }
 
+    public function testOnlyTheAddressIsATextareaOnAddAndEdit(): void
+    {
+        $this->signInSuper();
+
+        foreach (['/developments/add', '/developments/' . $this->devB . '/edit'] as $url) {
+            $this->get($url);
+
+            $this->assertResponseOk();
+            $body = (string)$this->_response->getBody();
+            $oneLine = ['name', 'section_label', 'number_label', 'timezone', 'phone', 'rfc', 'bank_name', 'bank_account'];
+            foreach ($oneLine as $field) {
+                $this->assertMatchesRegularExpression('/<input type="text" name="' . $field . '"/', $body, $url);
+            }
+            preg_match_all('/<textarea name="(\w+)"/', $body, $areas);
+            $this->assertSame(['address'], $areas[1], $url);
+        }
+    }
+
     // --- archive and unarchive --------------------------------------------------------------------------------
 
     private function archivedAt(int $id): mixed
