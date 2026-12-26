@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Authentication;
 
+use App\Database\StorableText;
 use Cake\Database\Connection;
 use Cake\Datasource\ConnectionManager;
 use Cake\ORM\Entity;
@@ -34,7 +35,7 @@ class AccountGateway
     {
         $row = $this->connection()->execute(
             'SELECT id, username, status, person_id, password_hash FROM auth_sign_in(:username)',
-            ['username' => $username],
+            ['username' => StorableText::clean($username)],
             ['username' => 'string'],
         )->fetch('assoc');
         if ($row === false) {
