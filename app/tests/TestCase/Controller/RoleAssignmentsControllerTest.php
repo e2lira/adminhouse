@@ -6,7 +6,11 @@ namespace App\Test\TestCase\Controller;
 use App\Test\Support\DatabaseTestCase;
 use App\Test\Support\SecondFactorTestTrait;
 use App\Test\Support\SignsInTrait;
+use ArrayObject;
 use Cake\Core\Configure;
+use Cake\Event\EventInterface;
+use Cake\Event\EventManager;
+use Cake\ORM\Query\SelectQuery;
 use Cake\TestSuite\IntegrationTestTrait;
 use PHPUnit\Framework\Attributes\DataProvider;
 
@@ -469,6 +473,61 @@ class RoleAssignmentsControllerTest extends DatabaseTestCase
     }
 
     // --- navigation -----------------------------------------------------------------------------------------
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function actionsThatLoadTheDevelopment(): array
+    {
+        return ['index' => ['index'], 'refused grant' => ['add'], 'end' => ['end']];
+    }
+
+    #[DataProvider('actionsThatLoadTheDevelopment')]
+    public function testTheDevelopmentIsReadWithoutItsPrivateFields(string $action): void
+    {
+        $this->signInAdminOfA();
+        $clerk = $this->createUser('cleo');
+        $this->assignRole($clerk, 'data_entry', $this->devA);
+        $this->enableCsrfToken();
+        $queries = new ArrayObject();
+        $listener = function (EventInterface $event, SelectQuery $query) use ($queries): void {
+            if ($query->getRepository()->getAlias() === 'Developments') {
+                $queries->append($query);
+            }
+        };
+        EventManager::instance()->on('Model.beforeFind', $listener);
+
+        try {
+            match ($action) {
+                'index' => $this->get($this->indexUrl($this->devA)),
+                'add' => $this->post($this->indexUrl($this->devA), $this->grantData(['username' => 'nobody_here'])),
+                'end' => $this->post($this->endUrl($this->devA, $this->assignmentId($clerk, 'data_entry'))),
+            };
+        } finally {
+            EventManager::instance()->off('Model.beforeFind', $listener);
+        }
+
+        $private = ['bank_name', 'bank_account', 'rfc', 'phone', 'address'];
+        $this->assertGreaterThan(0, count($queries));
+        foreach ($queries as $query) {
+            $select = array_values($query->clause('select'));
+            // An empty select clause means every column.
+            $this->assertNotSame([], $select);
+            foreach ($private as $field) {
+                $this->assertNotContains('Developments.' . $field, $select);
+            }
+        }
+        if ($action === 'end') {
+            $this->assertRedirect($this->indexUrl($this->devA));
+
+            return;
+        }
+        $this->assertResponseOk();
+        $this->assertResponseContains('Residencial Norte');
+        $loaded = array_keys($this->viewVariable('development')->toArray());
+        $this->assertContains('name', $loaded);
+        $this->assertSame([], array_values(array_intersect($private, $loaded)));
+    }
 
     public function testDevelopmentsListLinksOnlyToManageableDevelopments(): void
     {

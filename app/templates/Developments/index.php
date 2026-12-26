@@ -25,7 +25,7 @@ $types = ['condominium' => 'Condominio', 'subdivision' => 'Fraccionamiento'];
         <?php foreach ($developments as $development) : ?>
             <?php $id = (int)$development->id; ?>
         <tr>
-            <td><?= h($development->name) ?></td>
+            <td><a href="<?= h($this->Url->build('/developments/' . $id)) ?>"><?= h($development->name) ?></a></td>
             <td><?= h($types[$development->type] ?? $development->type) ?></td>
             <td><?= $development->archived_at !== null ? 'Archivado' : 'Activo' ?></td>
             <td>

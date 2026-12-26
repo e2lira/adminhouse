@@ -9,11 +9,13 @@ use App\Authorization\RoleAssignmentManager;
 use App\Model\Entity\Development;
 use App\Model\Exception\DevelopmentScopeViolation;
 use App\Policy\DevelopmentPolicy;
+use App\Policy\PeopleAccess;
+use App\Policy\UnitsAccess;
 use Cake\Http\Response;
 use Cake\I18n\DateTime;
 
 /**
- * Developments the signed-in user may see, and their management (add, edit, archive, unarchive).
+ * Developments the signed-in user may see (list and detail), and their management (add, edit, archive, unarchive).
  *
  * Management is `developments.manage`, held by no role: only the super-administrator. Edit, archive and unarchive
  * find the development through that scope, so any other user gets the same 404 as for a missing id (AC-MD-1); add has
@@ -57,6 +59,39 @@ class DevelopmentsController extends AppController
         $managing = $this->DevelopmentScope->for(DevelopmentPolicy::MANAGE);
 
         $this->set(compact('developments', 'manageable', 'managing'));
+    }
+
+    /**
+     * The profile of one development, archived ones included. The bank name and account are read by a second query,
+     * only for holders of `developments_bank.view` in this development (design A8).
+     *
+     * @param string|int $id Development id from the URL.
+     * @return void
+     */
+    public function view(int|string $id): void
+    {
+        // As the list: 403 when developments.view is held nowhere, then one 404 for foreign and missing ids.
+        $this->Authorization->authorize($this->Developments, 'index');
+        $developmentId = $this->DevelopmentScope->development($id, DevelopmentPolicy::VIEW);
+
+        $development = $this->developmentFields($developmentId, DevelopmentPolicy::VIEW, [
+            'id', 'name', 'type', 'section_label', 'number_label', 'address', 'phone', 'rfc', 'archived_at',
+        ]);
+        $this->Authorization->authorize($development, 'view');
+        $bank = $this->Authorization->can($development, 'viewBank')
+            ? $this->developmentFields($developmentId, DevelopmentPolicy::VIEW_BANK, [
+                'id', 'bank_name', 'bank_account',
+            ])
+            : null;
+
+        // Links only to screens that accept this viewer in this development.
+        $seesUnits = $this->DevelopmentScope->for(UnitsAccess::VIEW)->allows($developmentId);
+        $seesPeople = $this->DevelopmentScope->for(PeopleAccess::VIEW)->allows($developmentId);
+        $managesRoles = $this->DevelopmentScope->for(RoleAssignmentManager::PERMISSION)->allows($developmentId);
+        $edits = $this->DevelopmentScope->for(DevelopmentPolicy::MANAGE)->allows($developmentId);
+        $types = self::TYPES;
+
+        $this->set(compact('development', 'bank', 'seesUnits', 'seesPeople', 'managesRoles', 'edits', 'types'));
     }
 
     /**
@@ -153,6 +188,21 @@ class DevelopmentsController extends AppController
         }
 
         return $this->redirect('/developments');
+    }
+
+    /**
+     * @param int $developmentId Development id.
+     * @param string $permission Permission whose scope the read runs under.
+     * @param list<string> $fields Columns to select; no other is loaded.
+     * @return \App\Model\Entity\Development
+     */
+    private function developmentFields(int $developmentId, string $permission, array $fields): Development
+    {
+        /** @var \App\Model\Entity\Development */
+        return $this->Developments->find('all', developmentScope: $this->DevelopmentScope->for($permission))
+            ->select(array_map(static fn(string $field): string => 'Developments.' . $field, $fields))
+            ->where(['Developments.id' => $developmentId])
+            ->firstOrFail();
     }
 
     /**

@@ -155,8 +155,8 @@ class DefaultDenyTest extends DatabaseTestCase
         $this->assignRole($root, 'super_administrator', null);
 
         $this->walkDevelopmentRoutes([
-            'index GET' => 200, 'add GET' => 200, 'add POST' => 200, 'edit GET' => 200, 'edit POST' => 302,
-            'archive POST' => 302, 'unarchive POST' => 302,
+            'index GET' => 200, 'view GET' => 200, 'add GET' => 200, 'add POST' => 200, 'edit GET' => 200,
+            'edit POST' => 302, 'archive POST' => 302, 'unarchive POST' => 302,
         ], fn(int $dev) => null);
     }
 
@@ -165,9 +165,30 @@ class DefaultDenyTest extends DatabaseTestCase
         $user = $this->signInAs('ann');
 
         $this->walkDevelopmentRoutes([
-            'index GET' => 200, 'add GET' => 403, 'add POST' => 403, 'edit GET' => 404, 'edit POST' => 404,
-            'archive POST' => 404, 'unarchive POST' => 404,
+            'index GET' => 200, 'view GET' => 200, 'add GET' => 403, 'add POST' => 403, 'edit GET' => 404,
+            'edit POST' => 404, 'archive POST' => 404, 'unarchive POST' => 404,
         ], fn(int $dev) => $this->assignRole($user, 'administrator', $dev));
+    }
+
+    public function testEveryRoutedDevelopmentActionRefusesAnAdministratorOfAnotherDevelopment(): void
+    {
+        $user = $this->signInAs('ann');
+        $this->assignRole($user, 'administrator', $this->createDevelopment('Elsewhere'));
+
+        $this->walkDevelopmentRoutes([
+            'index GET' => 200, 'view GET' => 404, 'add GET' => 403, 'add POST' => 403, 'edit GET' => 404,
+            'edit POST' => 404, 'archive POST' => 404, 'unarchive POST' => 404,
+        ], fn(int $dev) => null);
+    }
+
+    public function testEveryRoutedDevelopmentActionRefusesAUserWithoutAnAssignment(): void
+    {
+        $this->signInAs('nobody');
+
+        $this->walkDevelopmentRoutes([
+            'index GET' => 403, 'view GET' => 403, 'add GET' => 403, 'add POST' => 403, 'edit GET' => 404,
+            'edit POST' => 404, 'archive POST' => 404, 'unarchive POST' => 404,
+        ], fn(int $dev) => null);
     }
 
     /**

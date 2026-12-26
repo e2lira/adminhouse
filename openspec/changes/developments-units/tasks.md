@@ -416,3 +416,21 @@ Implementation note (5c-ii, tasks 14.6 to 14.8): routes `/developments/{developm
 Change complete: with PR 5c-ii every task of this change (1.1 to 14.8) is done. What the change does not cover, by design: the resident sub-scope and the resident login lifecycle (D7, deferred to the lifecycle change), linking an existing person to another development (AD10), the payer snapshot on charges (out of scope), and any deletion of units, people or occupancies through the application. Pending outside this change: the security review of 4a to 5c, pushing and opening the stacked PRs, and GitHub Actions.
 
 Implementation note (2a): migration `20261120000001_AddDevelopmentProfileAndManagePermission` adds the five text columns, `archived_at` and the `developments.manage` permission row (no role rows); `down()` removes only those. RLS is untouched (column-agnostic policies and a table-level grant cover the new columns; a new RLS test proves non-super writes of the profile and archive columns are denied). `DevelopmentsTable::validationDefault` requires type (condominium or subdivision), name, section and number labels and a known time zone, and leaves the five profile fields optional; `Development` keeps `id` and `archived_at` out of mass assignment (archiving is its own action in 2b). `DevelopmentPolicy::canEdit` and `canArchive` ask `AccessControl` for `developments.manage` (one mechanism, AD6): only the super-administrator holds it. Migrate, rollback and migrate were run on the development database `kualitet_app` with the `migrations` connection and on a rebuilt test database.
+
+---
+
+## PR 6: development detail page and bank data permission (verify findings C1, W4)
+
+- Branch: `feat/du-6-development-detail`
+- Goal: show the development profile to viewers, bank data only to holders of `developments_bank.view`, and make units and people reachable by navigation.
+- Satisfies: DM "Profile fields", "Visibility"; design A8.
+
+Tasks:
+- [x] 15.1 Artifacts: design amendment A8, spec scenarios, these tasks.
+- [x] 15.2 RED/GREEN: seed `developments_bank.view` for administrator and accountant (migration `20261224000001`, symmetric `down()`); role matrix and rollback tests.
+- [x] 15.3 RED/GREEN: `GET /developments/{id}` with `DevelopmentPolicy::canView` and `canViewBank`: each seeded role, per-development bank rights, super-administrator, archived, 404 parity, 403, default-deny walk, escaping.
+- [x] 15.4 RED/GREEN: links: list to detail; detail to units, people, edit and role assignments only for holders.
+- [x] 15.5 Strengthen the administrator list test whose name claimed more than it asserted.
+- [x] 15.6 Docs, PR description, release checklist evidence, full suite, phpcs.
+
+Implementation note (PR 6, tasks 15.1 to 15.6): the permission is `developments_bank.view`, not `developments.view_bank`, because only the `.view` suffix makes a code a read permission (design A8). `DevelopmentsController::view` reads the public fields under the `developments.view` scope and, only when `DevelopmentPolicy::canViewBank` allows, the bank fields in a second query under the `developments_bank.view` scope. The page also links to edit and role assignments for those who may use them. Full suite `OK (2188 tests, 13362 assertions)`; mutations in docs/test-results.md.

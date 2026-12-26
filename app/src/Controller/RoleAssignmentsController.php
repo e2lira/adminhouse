@@ -119,7 +119,7 @@ class RoleAssignmentsController extends AppController
      * Load the development and authorize; every failure is the same 404.
      *
      * @param string|int $developmentId Development id from the URL.
-     * @return \App\Model\Entity\Development
+     * @return \App\Model\Entity\Development Only the id and the name: never the bank or contact fields.
      */
     private function managedDevelopment(int|string $developmentId): Development
     {
@@ -128,10 +128,11 @@ class RoleAssignmentsController extends AppController
         // policy check that default deny requires; it agrees with the scope by construction.
         $id = $this->DevelopmentScope->development($developmentId, RoleAssignmentManager::PERMISSION);
         /** @var \App\Model\Entity\Development $development */
-        $development = $this->fetchTable('Developments')->get(
-            $id,
-            developmentScope: $this->DevelopmentScope->for(RoleAssignmentManager::PERMISSION),
-        );
+        $development = $this->fetchTable('Developments')
+            ->find('all', developmentScope: $this->DevelopmentScope->for(RoleAssignmentManager::PERMISSION))
+            ->select(['Developments.id', 'Developments.name'])
+            ->where(['Developments.id' => $id])
+            ->firstOrFail();
         $this->Authorization->authorize($development, 'manageRoleAssignments');
 
         return $development;
