@@ -177,10 +177,11 @@ class AccessControlTest extends DatabaseTestCase
     #[DataProvider('roleMatrix')]
     public function testSeededRoleMatrix(string $role, array $expected): void
     {
+        // COLLATE "C": the default collation of the server decides how "." and "_" sort, and it differs per platform.
         $rows = $this->db()->execute(
             'SELECT p.code FROM role_permissions rp
              JOIN roles r ON r.id = rp.role_id JOIN permissions p ON p.id = rp.permission_id
-             WHERE r.code = ? ORDER BY p.code',
+             WHERE r.code = ? ORDER BY p.code COLLATE "C"',
             [$role],
         )->fetchAll('assoc');
 
