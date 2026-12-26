@@ -191,6 +191,21 @@ class UnitPayerControllerTest extends DatabaseTestCase
         $this->assertSame(0, $this->flags());
     }
 
+    public function testThePageOfAnInactiveUnitShowsNoFlag(): void
+    {
+        $this->signInWith('accountant');
+        $this->get($this->base($this->devA) . '/' . $this->unitA);
+        // The control: the same unit, still active, is flagged.
+        $this->assertSame(1, $this->flags());
+
+        $this->db()->execute('UPDATE units SET is_active = false WHERE id = ?', [$this->unitA]);
+        $this->get($this->base($this->devA) . '/' . $this->unitA);
+
+        $this->assertResponseOk();
+        $this->assertResponseContains('Inactiva');
+        $this->assertSame(0, $this->flags());
+    }
+
     public function testAUserWhoCannotReadOccupanciesSeesNoFlagAtAll(): void
     {
         // Unit 101 has a current owner and 102 has none, but this user reads no occupancy: no flag, true or false.
@@ -275,6 +290,7 @@ class UnitPayerControllerTest extends DatabaseTestCase
         $this->assertResponseOk();
         $this->assertResponseContains('Propietario');
         $this->assertResponseContains('Historial del pagador');
+        $this->assertResponseContains('data-payer-change="owner"');
         $this->assertResponseNotContains('Ana Pérez');
         $this->assertResponseNotContains('Ocupantes');
         $this->assertResponseNotContains('Responsable');
