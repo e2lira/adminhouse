@@ -14,13 +14,14 @@ use Cake\ORM\Locator\LocatorAwareTrait;
  * calls and whatever the policy said (defense in depth; the policy is the first line).
  *
  * It runs in `beforeSave`, inside the save transaction and also when the rules are skipped. It reads the development
- * through the scoped `DevelopmentsTable` and locks the row (`FOR UPDATE`), the same pattern as archiving, so a
- * concurrent archive waits for this save and a save that starts after the archive sees it. The lock needs the UPDATE
- * policy of `developments`, which only the super-administrator holds (the only actor who archives, and the only one
- * not bounded by the archive check in `permission_dev_ids`); for anyone else the read is plain and row-level security
- * refuses the write itself in an archived development. A development that cannot be found under the save scope is
- * refused too (fail closed). The refusal is an error on `development_id`, never an
- * exception.
+ * through the scoped `DevelopmentsTable`, so a save that starts after the archive sees it. For the super-administrator
+ * it also locks the row (`FOR UPDATE`, the same pattern as archiving), so a concurrent archive waits for the save.
+ * The lock needs the UPDATE policy of `developments`, which only the super-administrator holds (the only actor who
+ * archives, and the only one not bounded by the archive check in `permission_dev_ids`); for anyone else the read is
+ * plain and NOT serialized with archiving: row-level security refuses a write in an archived development, but a write
+ * that runs at the same moment as the archive can commit just after it (accepted risk, ADR-0005). A development that
+ * cannot be found under the save scope is refused too (fail closed). The refusal is an error on `development_id`,
+ * never an exception.
  *
  * Use it on a Table that also uses `ScopedOperationTrait`: the save scope is the one that is running.
  */
@@ -50,7 +51,7 @@ trait RefusesArchivedDevelopmentTrait
 
     /**
      * @param int $developmentId Development id.
-     * @return bool Whether it exists under the running scope and is not archived (row locked until commit).
+     * @return bool Whether it exists under the running scope and is not archived (locked until commit when possible).
      */
     private function developmentTakesWrites(int $developmentId): bool
     {
@@ -61,8 +62,8 @@ trait RefusesArchivedDevelopmentTrait
             ->where(['Developments.id' => $developmentId]);
 
         // `FOR UPDATE` also needs the UPDATE policy of `developments`, which only the super-administrator has: for
-        // anyone else it returns no row, so fall back to a plain read. Their writes are still bounded atomically by
-        // row-level security (`permission_dev_ids` excludes archived developments for write permissions).
+        // anyone else it returns no row, so fall back to a plain read. Their writes are still bounded by row-level
+        // security (`permission_dev_ids` excludes archived developments for write permissions), without a lock.
         $development = $read()->epilog('FOR UPDATE')->first() ?? $read()->first();
 
         return $development !== null && $development->get('archived_at') === null;

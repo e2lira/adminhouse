@@ -200,10 +200,11 @@ Implemented in `app/` (migrations `20261119000001` to `20261119000003`) with thr
 
 Accepted residual risks (layer 2 is a backstop against application bugs, not against an attacker who can run arbitrary SQL as the runtime role):
 
-1. **`app.user_id` is application trust.** The database cannot authenticate it; the application sets it only from the authenticated identity, inside the request transaction, with `set_config(..., true)`.
+1. **`app.user_id` is application trust.** The database cannot authenticate it; the application sets it only from the authenticated identity, inside the request transaction, with `set_config(..., true)`. So row-level security does not contain SQL injection, and the injection does not need stacked statements: one injected `SELECT` expression that calls `set_config` for `app.user_id` is enough to claim another user. Containing it would need an identity that the runtime role cannot mint, which is a design change.
 2. **Job context is a database setting.** `app.context = 'job'` with `app.job_dev_ids` widens `dev_ids()` for scoped domain tables. No HTTP path sets it. Stronger option for later: a separate login role for jobs.
 3. **Pre-authentication functions take an explicit user id.** `auth_sign_in`, `auth_totp_*`, `auth_backup_code*`, `auth_rehash` and `auth_second_factor_required` run before an identity exists, so they cannot be bound to `app.user_id`. With SQL control an attacker could read a password hash or the encrypted TOTP secret (useless without the application key), or replace backup codes of a user. The application only calls them after the password check of the same sign-in.
 4. **Existence oracles.** `person_in_admin_scope` and `role_assignment_grantee_id` can confirm that ids or usernames exist; accepted for the role-assignment screen.
+5. **The archive check is not serialized with archiving for staff.** `RefusesArchivedDevelopmentTrait` locks the development with `FOR UPDATE` only for the super-administrator (staff cannot lock the row under row-level security and use an unlocked read), and `unit_set_payer` and `person_create` take no lock. A write that runs at the same moment as the archive can therefore commit just after it. The effect equals a write made just before archiving.
 
 ## developments-units notes (2026-11-19)
 
