@@ -271,3 +271,5 @@
 | DU-ARCHIVE | Archive the developments-units change: main specs created, change folder moved, archive report. | DONE (pending review) | build | Claude | 2026-12-25 |
 | SEC-DU-1 | Security review fixes for developments-units PRs 4a to 5c: end date shape check, control characters and invalid UTF-8 in unit, section and development text, payer times in UTC, narrower definer grants (migration `20261226000001`), ADR-0005 residual risks. | DONE (pending review) | build | Claude | 2026-12-26 |
 | SEC-DU-1-R1 | Security review fixes, review round 1: development one-line inputs, tabs in the address, grant date shape check, unstorable usernames on sign-in and grant, trait and deployment notes. | DONE (pending review) | build | Claude | 2026-12-26 |
+| SEC-DU-1-R2 | Security review fixes, review round 2: grant username cleaned before it is trimmed, `StorableText` independent of php.ini. | DONE (pending review) | build | Claude | 2026-12-26 |
+| AUTH-HARDEN-1 | Harden sign-in before production: limit failed password attempts, second-factor limit per account, equal time for unknown usernames, NUL in the password. | TODO | build | Claude | 2026-12-26 |

@@ -27,3 +27,5 @@ PR 6 review round 1 (2026-12-24): full suite `OK (2202 tests, 13556 assertions)`
 Security review of developments-units 4a to 5c (2026-12-26): done by two independent reviewers, database and application. No critical, high or medium findings; five low, four fixed on `fix/security-review-4a-5c` and one accepted (archive race for staff, ADR-0005). Full suite `OK (2279 tests, 13822 assertions)`, run alone. Rollout: run `bin/cake migrations migrate -c migrations` (migration `20261226000001`). GitHub Actions and a browser check are still pending.
 
 Security fixes review round 1 (2026-12-26): full suite `OK (2291 tests, 13909 assertions)`, run alone. Before the migration, re-enable the `kualitet_owner` login if it is NOLOGIN (`php bin/provision_db_roles.php --owner-login`), and set it back afterwards (`ALTER ROLE kualitet_owner NOLOGIN`).
+
+Security fixes review round 2 (2026-12-26): full suite `OK (2297 tests, 13934 assertions)`, run alone. Release gate before production: AUTH-HARDEN-1 (password attempts have no limit, and three related sign-in weaknesses).

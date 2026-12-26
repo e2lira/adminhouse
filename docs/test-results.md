@@ -199,3 +199,5 @@
   - Mutations, each restored and killed: name or bank account back to textarea; address refusing tabs or accepting any control character; no shape check on grant dates; grantee, sign-in lookup or audit text not cleaned; audit keeping raw bytes; no NUL replacement; no UTF-8 scrub.
   - Full suite, run alone: `OK (2291 tests, 13909 assertions)`. phpcs clean on touched files.
   - Correction to the first SEC-DU-1 record: a NUL byte in a unit number, section name or development text was not a 500. The PDO driver cut the value at the NUL and it was saved (302). Invalid UTF-8 was the 500.
+
+- [2026-12-26] Security fixes review round 2: RED 13 tests, 8 failures (one of them only the encoding of the new test file, corrected); GREEN `OK (13 tests, 73 assertions)`; full suite, run alone, `OK (2297 tests, 13934 assertions)`; phpcs clean on touched files. Not verified: GitHub Actions, any browser flow.
