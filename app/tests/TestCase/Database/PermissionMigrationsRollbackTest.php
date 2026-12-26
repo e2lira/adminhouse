@@ -460,6 +460,66 @@ class PermissionMigrationsRollbackTest extends DatabaseTestCase
         $this->assertSame(3, (int)$this->db()->execute('SELECT COUNT(*) FROM units')->fetch()[0]);
     }
 
+    private const BEFORE_THE_HARDENING = 20261224000001;
+
+    /**
+     * @return array<string, mixed> The payer state plus the table and column privileges of the three unit tables.
+     */
+    private function hardeningState(): array
+    {
+        $tables = "('public.sections'::regclass, 'public.units'::regclass, 'public.occupancies'::regclass)";
+
+        return $this->payerState() + [
+            'definerTables' => $this->db()->execute(
+                "SELECT relname, relacl::text FROM pg_class WHERE oid IN {$tables} ORDER BY relname",
+            )->fetchAll(),
+            'definerColumns' => $this->db()->execute(
+                "SELECT attrelid::regclass::text, attname, attacl::text FROM pg_attribute
+                 WHERE attrelid IN {$tables} AND attacl IS NOT NULL ORDER BY 1, attnum",
+            )->fetchAll(),
+        ];
+    }
+
+    public function testRollingBackTheHardeningMigrationRestoresTheFunctionsAndGrantsItFound(): void
+    {
+        $migrations = new Migrations(['connection' => 'test_migrations']);
+        $after = $this->hardeningState();
+
+        $failure = null;
+        try {
+            // The state the migration found, as the original migrations build it: not written out by hand. The three
+            // tables are dropped and created again, so nothing `down()` left behind can leak into it.
+            $this->assertTrue($migrations->rollback(['target' => self::BEFORE_THE_THREE]));
+            $this->assertTrue($migrations->migrate(['target' => self::BEFORE_THE_HARDENING]));
+            $found = $this->hardeningState();
+            $this->assertNotSame($found['functions'], $after['functions']);
+            $this->assertNotSame($found['definerTables'], $after['definerTables']);
+
+            $this->assertTrue($migrations->migrate());
+            $this->assertSame($after, $this->hardeningState());
+            $this->assertTrue($migrations->rollback(['target' => self::BEFORE_THE_HARDENING]));
+            $this->assertSame($found, $this->hardeningState());
+        } catch (Throwable $e) {
+            $failure = $e;
+        }
+
+        $restoreError = null;
+        try {
+            $restored = $migrations->migrate();
+        } catch (Throwable $e) {
+            $restored = false;
+            $restoreError = $e;
+        }
+        if ($failure !== null) {
+            throw $failure;
+        }
+        if (!$restored) {
+            throw new RuntimeException('The migrations could not be applied again', 0, $restoreError);
+        }
+
+        $this->assertSame($after, $this->hardeningState());
+    }
+
     public function testRollingBackRestoresTheMatrixTheThreeMigrationsFoundAndForwardRestoresTheirs(): void
     {
         $migrations = new Migrations(['connection' => 'test_migrations']);

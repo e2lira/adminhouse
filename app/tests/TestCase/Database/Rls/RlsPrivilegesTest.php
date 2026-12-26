@@ -46,6 +46,31 @@ class RlsPrivilegesTest extends RlsTestCase
         }
     }
 
+    public function testTheDefinerRoleHoldsOnlyWhatItsFunctionsUseOnTheUnitTables(): void
+    {
+        // `unit_set_payer` is the only definer function that touches them: it looks a unit up and changes its payer.
+        $rows = $this->db()->execute(
+            "SELECT c.relname || ':' || a.privilege_type AS privilege
+             FROM pg_class c, aclexplode(c.relacl) a
+             WHERE c.oid IN ('public.sections'::regclass, 'public.units'::regclass, 'public.occupancies'::regclass)
+               AND a.grantee = 'kualitet_definer'::regrole
+             UNION ALL
+             SELECT c.relname || '.' || t.attname || ':' || a.privilege_type
+             FROM pg_class c JOIN pg_attribute t ON t.attrelid = c.oid, aclexplode(t.attacl) a
+             WHERE c.oid IN ('public.sections'::regclass, 'public.units'::regclass, 'public.occupancies'::regclass)
+               AND a.grantee = 'kualitet_definer'::regrole
+             ORDER BY 1",
+        )->fetchAll();
+
+        $this->assertSame(
+            [
+                'units.development_id:SELECT', 'units.id:SELECT', 'units.modified:UPDATE',
+                'units.payer:SELECT', 'units.payer:UPDATE',
+            ],
+            array_map(static fn(array $row): string => $row[0], $rows),
+        );
+    }
+
     public function testTheSuiteRunsAsTheRuntimeRole(): void
     {
         $this->assertSame('kualitet_app', $this->appDb()->execute('SELECT current_user')->fetch()[0]);
