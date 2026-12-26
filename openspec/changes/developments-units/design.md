@@ -197,6 +197,6 @@ Fills the viewer half of the spec scenario "Fields persisted". User decision: ba
 No code change. The specs now describe what the application does:
 
 - No-payer flag (R6): only active units are flagged. An inactive unit normally has nothing to resolve.
-- Own personal data (R9, W3): no screen in this change. It is deferred to the module that brings resident access (D7), which must also decide which fields a person may change (RFC and email are more sensitive than the phone). The own-row branch of the people UPDATE policy stays.
+- Own personal data (R9, W3): no screen in this change for users without `people.manage`. It is deferred to the module that brings resident access (D7), which must also decide which fields a person may change (RFC and email are more sensitive than the phone). The own-row branch of the people UPDATE policy stays.
 - Body `development_id` (R10, W1): screens ignore it and save in the development of the URL. The behavior still throws `DevelopmentScopeViolation` when data with a value different from the scope target reaches the ORM. This supersedes "controller maps to 404" in AD4: controllers show one neutral message for a violation raised at save time.
 - Sections (R11, W2): no route addresses a section, so no 404 exists for reading one. Creating in a foreign development is 404 and a foreign `section_id` is the same field error as a missing one. A future section route must answer 404 outside the scope.

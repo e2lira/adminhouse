@@ -267,3 +267,4 @@
 | DU-6 | developments-units PR 6: development detail page, `developments_bank.view` (design A8), links to units and people (tasks 15.1 to 15.6; verify findings C1, W4). | DONE (pending review) | build | Claude | 2026-12-24 |
 | DU-6-R1 | developments-units PR 6 review round 1: label and value assertions, role assignment screens without private columns, assignment period cases, link cases, migration comment. | DONE (pending review) | build | Claude | 2026-12-24 |
 | DU-6-CI | developments-units PR 6: make the role matrix test independent of the server collation (GitHub Actions run 51640029555). | DONE (pending CI) | build | Claude | 2026-12-25 |
+| DU-7 | developments-units PR 7: specs aligned with the confirmed decisions (design A9), missing scenario tests, limited re-verification (tasks 16.1 to 16.4). | DONE (pending review) | build | Claude | 2026-12-25 |

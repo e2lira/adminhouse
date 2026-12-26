@@ -434,3 +434,16 @@ Tasks:
 - [x] 15.6 Docs, PR description, release checklist evidence, full suite, phpcs.
 
 Implementation note (PR 6, tasks 15.1 to 15.6): the permission is `developments_bank.view`, not `developments.view_bank`, because only the `.view` suffix makes a code a read permission (design A8). `DevelopmentsController::view` reads the public fields under the `developments.view` scope and, only when `DevelopmentPolicy::canViewBank` allows, the bank fields in a second query under the `developments_bank.view` scope. The page also links to edit and role assignments for those who may use them. Full suite `OK (2188 tests, 13362 assertions)`; mutations in docs/test-results.md.
+
+---
+
+## PR 7: specs aligned with the confirmed decisions (verify findings R1 to R12)
+
+- Branch: `docs/developments-units-spec-reconciliation`
+- Goal: the five specs say what the application does, so they can be archived.
+
+Tasks:
+- [x] 16.1 Design amendment A9 (user decisions R6, R9, R10, R11).
+- [x] 16.2 Specs aligned with A1 to A9.
+- [x] 16.3 Tests for the scenarios that had none or were partly asserted.
+- [x] 16.4 Limited re-verification and docs.

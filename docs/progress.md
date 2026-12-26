@@ -217,3 +217,5 @@
 - [2026-12-24] developments-units PR 6 review round 1 on `feat/du-6-development-detail` (no criticals; 1 warning, 4 suggestions): the role assignment screens read only the id and name of the development, and the detail page tests pin each value to its label, assignments outside their period and more followable links. Full suite `OK (2202 tests, 13556 assertions)`.
 
 - [2026-12-25] developments-units PR 6 CI fix on `feat/du-6-development-detail`: GitHub Actions failed on `testSeededRoleMatrix` (2 cases) because the permission order depended on the server collation; the test query now sorts with `COLLATE "C"`. Test only. Full suite `OK (2202 tests, 13556 assertions)`. Not done: push, green GitHub Actions run.
+
+- [2026-12-25] developments-units PR 6 merged (#25, `develop` d10aa5b, GitHub Actions green). PR 7 on `docs/developments-units-spec-reconciliation`: specs aligned with the user decisions on R6, R9, R10 and R11 (design A9), tests added, limited re-verification PASS WITH WARNINGS. Not done: push, pull request, full suite on this branch (GitHub Actions will run it), `sdd-archive`.
