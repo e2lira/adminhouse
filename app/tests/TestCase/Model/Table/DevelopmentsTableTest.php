@@ -374,14 +374,14 @@ class DevelopmentsTableTest extends DatabaseTestCase
      */
     public static function controlCharacters(): array
     {
-        $cases = [];
+        $cases = ['address: vertical tab' => ['address', "ab\x0Bcd"], 'address: form feed' => ['address', "ab\x0Ccd"]];
         $fields = ['name', 'section_label', 'number_label', 'address', 'phone', 'rfc', 'bank_name', 'bank_account'];
         foreach ($fields as $field) {
             $cases[$field . ': NUL'] = [$field, "ab\0cd"];
             $cases[$field . ': bell'] = [$field, "ab\x07cd"];
-            $cases[$field . ': tab'] = [$field, "ab\tcd"];
             $cases[$field . ': invalid UTF-8'] = [$field, "ab\xC3\x28cd"];
             if ($field !== 'address') {
+                $cases[$field . ': tab'] = [$field, "ab\tcd"];
                 $cases[$field . ': newline'] = [$field, "ab\ncd"];
             }
         }
@@ -398,12 +398,13 @@ class DevelopmentsTableTest extends DatabaseTestCase
         $this->assertSame(['noControl'], array_keys($errors[$field]));
     }
 
-    public function testTheAddressMayHoldSeveralLines(): void
+    public function testTheAddressMayHoldSeveralLinesAndTabs(): void
     {
-        $development = $this->developments->newEntity(['address' => "Calle 1\r\nColonia 2\nCiudad"] + self::validPayload());
+        $address = "Calle 1\tInt. 2\r\nColonia 2\nCiudad";
+        $development = $this->developments->newEntity(['address' => $address] + self::validPayload());
 
         $this->assertSame([], $development->getErrors());
-        $this->assertSame("Calle 1\r\nColonia 2\nCiudad", $development->address);
+        $this->assertSame($address, $development->address);
     }
 
     public function testAnArrayInAnOptionalFieldIsRejected(): void
