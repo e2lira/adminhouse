@@ -263,6 +263,10 @@ class OccupanciesControllerTest extends DatabaseTestCase
             'no start' => [['starts_on' => ''], 'Escribe la fecha de inicio.'],
             'start is not a date' => [['starts_on' => 'mañana'], 'Escribe la fecha de inicio.'],
             'end is not a date' => [['ends_on' => 'pronto'], 'Escribe una fecha de término válida.'],
+            'NUL in the start' => [['starts_on' => "2026-01-01\0"], 'Escribe la fecha de inicio.'],
+            'start is not UTF-8' => [['starts_on' => "2026-01-\xC3\x28"], 'Escribe la fecha de inicio.'],
+            'NUL in the end' => [['ends_on' => "2026-09-01\0"], 'Escribe una fecha de término válida.'],
+            'end is not UTF-8' => [['ends_on' => "2026-09-\xC3\x28"], 'Escribe una fecha de término válida.'],
             'no person' => [['person_id' => ''], 'Elige una persona.'],
             'person is not a number' => [['person_id' => 'abc'], 'Elige una persona.'],
             'unknown role' => [['role' => 'guest'], 'Elige si es propietario o inquilino.'],
@@ -455,6 +459,10 @@ class OccupanciesControllerTest extends DatabaseTestCase
             'not a date' => [['ends_on' => 'pronto'], 'Escribe una fecha de término válida.'],
             'impossible date' => [['ends_on' => '2026-02-30'], 'Escribe una fecha de término válida.'],
             'empty' => [['ends_on' => ''], 'Escribe una fecha de término válida.'],
+            'NUL byte' => [['ends_on' => "2026-09-01\0"], 'Escribe una fecha de término válida.'],
+            'only a NUL byte' => [['ends_on' => "\0"], 'Escribe una fecha de término válida.'],
+            'not UTF-8' => [['ends_on' => "2026-09-\xC3\x28"], 'Escribe una fecha de término válida.'],
+            'trailing line break' => [['ends_on' => "2026-09-01\n"], 'Escribe una fecha de término válida.'],
             'missing' => [[], 'Escribe una fecha de término válida.'],
         ];
     }
