@@ -219,3 +219,5 @@
 - [2026-12-25] developments-units PR 6 CI fix on `feat/du-6-development-detail`: GitHub Actions failed on `testSeededRoleMatrix` (2 cases) because the permission order depended on the server collation; the test query now sorts with `COLLATE "C"`. Test only. Full suite `OK (2202 tests, 13556 assertions)`. Not done: push, green GitHub Actions run.
 
 - [2026-12-25] developments-units PR 6 merged (#25, `develop` d10aa5b, GitHub Actions green). PR 7 on `docs/developments-units-spec-reconciliation`: specs aligned with the user decisions on R6, R9, R10 and R11 (design A9), tests added, limited re-verification PASS WITH WARNINGS. Not done: push, pull request, full suite on this branch (GitHub Actions will run it), `sdd-archive`.
+
+- [2026-12-25] developments-units PR 7 merged (#26, `develop` 2b684e7, GitHub Actions green) and the change archived on `docs/archive-developments-units`: five specs in `openspec/specs/`, change folder in `openspec/changes/archive/2026-12-25-developments-units/`. Next: security review of PRs 4a to 5c and a browser check before promoting to `qa`.
