@@ -199,7 +199,7 @@ class OccupanciesControllerTest extends DatabaseTestCase
         $this->assertResponseContains('Ana Pérez');
         $this->assertResponseContains('Beto Ruiz');
         $this->assertResponseNotContains('Solo Sur');
-        $this->assertResponseContains('101');
+        $this->assertResponseContains('Departamento 101');
     }
 
     public function testDataEntryCreatesAnOpenEndedOwnerOccupancyAndNoLoginComesWithIt(): void

@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\Test\TestCase\Controller;
 
 use App\Authorization\DevelopmentScopeStack;
+use App\Test\Support\ComparesResponsesTrait;
 use App\Test\Support\DatabaseTestCase;
 use App\Test\Support\SignsInTrait;
 use Cake\Core\Configure;
@@ -20,6 +21,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
  */
 class UnitsControllerTest extends DatabaseTestCase
 {
+    use ComparesResponsesTrait;
     use IntegrationTestTrait;
     use SignsInTrait;
 
@@ -194,7 +196,7 @@ class UnitsControllerTest extends DatabaseTestCase
 
         $this->assertResponseOk();
         $this->assertResponseContains('Residencial Norte');
-        $this->assertResponseContains('101');
+        $this->assertCount(1, $this->unitsShown('101'));
         $this->assertResponseContains('Torre 1');
         $this->assertResponseNotContains('999-B');
         if ($canWrite) {
@@ -212,7 +214,7 @@ class UnitsControllerTest extends DatabaseTestCase
         $this->get($this->base($this->devA));
 
         $this->assertResponseCode(403);
-        $this->assertResponseNotContains('101');
+        $this->assertCount(0, $this->unitsShown('101'));
     }
 
     public function testScreensUseTheDevelopmentsOwnLabels(): void
@@ -826,7 +828,7 @@ class UnitsControllerTest extends DatabaseTestCase
         $this->get($this->base($this->devA));
 
         $this->assertResponseOk();
-        $this->assertResponseContains('101');
+        $this->assertCount(1, $this->unitsShown('101'));
         $this->assertResponseNotContains($this->base($this->devA) . '/add');
         $this->assertResponseNotContains('Nueva sección');
     }
