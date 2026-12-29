@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Test\TestCase\Controller;
 
+use App\Test\Support\ComparesResponsesTrait;
 use App\Test\Support\DatabaseTestCase;
 use App\Test\Support\SecondFactorTestTrait;
 use App\Test\Support\SignsInTrait;
@@ -19,6 +20,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
  */
 class RoleAssignmentsControllerTest extends DatabaseTestCase
 {
+    use ComparesResponsesTrait;
     use IntegrationTestTrait;
     use SecondFactorTestTrait;
     use SignsInTrait;
@@ -352,6 +354,69 @@ class RoleAssignmentsControllerTest extends DatabaseTestCase
         $this->post($this->indexUrl($this->devA), $this->grantData(['username' => 'ghost']));
         $this->assertResponseOk();
         $this->assertResponseContains('No existe un usuario activo');
+        $this->assertSame(1, $this->countAssignments());
+    }
+
+    /**
+     * @return array<string, array{array<string, string>}>
+     */
+    public static function unreadableDates(): array
+    {
+        return [
+            'NUL inside the start' => [['starts_on' => "2026-12\0-10"]],
+            'NUL inside the end' => [['ends_on' => "2026-12\0-10"]],
+            'start is not UTF-8' => [['starts_on' => "2026-12-\xC3\x28"]],
+        ];
+    }
+
+    /**
+     * @param array<string, string> $dates Date fields to override.
+     */
+    #[DataProvider('unreadableDates')]
+    public function testADateThatCannotBeReadIsTheInvalidDateMessageNotAServerError(array $dates): void
+    {
+        $this->signInAdminOfA();
+        $this->createUser('bob');
+        $this->enableCsrfToken();
+
+        $this->post($this->indexUrl($this->devA), $this->grantData($dates));
+
+        $this->assertResponseOk();
+        $this->assertResponseContains('Las fechas deben tener el formato AAAA-MM-DD.');
+        $this->assertSame(1, $this->countAssignments());
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function unstorableUsernames(): array
+    {
+        return [
+            'NUL inside' => ["bo\0b"],
+            'NUL before more text' => ["bob\0x"],
+            'NUL at the end' => ["bob\0"],
+            'NUL at the start' => ["\0bob"],
+            'not UTF-8' => ["bo\xC3\x28b"],
+        ];
+    }
+
+    #[DataProvider('unstorableUsernames')]
+    public function testAnUnstorableUsernameIsAnsweredLikeAnUnknownOne(string $username): void
+    {
+        $this->signInAdminOfA();
+        $this->createUser('bob');
+        $this->enableCsrfToken();
+        $typed = '#(name="username"[^>]*?) value="[^"]*"#';
+
+        $this->post($this->indexUrl($this->devA), $this->grantData(['username' => 'ghost']));
+        [$status, $body] = $this->outcome();
+        $this->post($this->indexUrl($this->devA), $this->grantData(['username' => $username]));
+        [$otherStatus, $otherBody] = $this->outcome();
+
+        $this->assertSame(200, $otherStatus);
+        $this->assertSame($status, $otherStatus);
+        $this->assertSame(preg_replace($typed, '$1', $body), preg_replace($typed, '$1', $otherBody));
+        $this->assertStringContainsString('No existe un usuario activo', $otherBody);
         $this->assertSame(1, $this->countAssignments());
     }
 

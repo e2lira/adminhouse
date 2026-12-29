@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\Authorization;
 
 use App\Clock\BusinessClock;
+use App\Database\StorableText;
 use App\Model\Table\DevelopmentsTable;
 use Cake\Database\Connection;
 use Cake\Database\Exception\DatabaseException;
@@ -391,9 +392,10 @@ class RoleAssignmentManager
     {
         // A definer function: the row-level security policies hide users who hold no role in the actor's
         // developments yet, and naming a new grantee is exactly this screen's job (RLS-SEC-001).
+        // Cleaned before it is trimmed: `trim()` would drop a NUL at either end and leave another user's name.
         $id = $this->connection()->execute(
             'SELECT role_assignment_grantee_id(:username)',
-            ['username' => trim($username)],
+            ['username' => trim(StorableText::clean($username))],
             ['username' => 'string'],
         )->fetch();
         if ($id === false || $id[0] === null) {
@@ -524,6 +526,10 @@ class RoleAssignmentManager
         $value = trim((string)$value);
         if ($value === '') {
             return null;
+        }
+        // The shape comes first: the parser throws on a NUL byte instead of reporting an error.
+        if (preg_match('/^\d{4}-\d{2}-\d{2}$/D', $value) !== 1) {
+            throw new RoleAssignmentException(RoleAssignmentException::DATE_INVALID);
         }
         $date = DateTimeImmutable::createFromFormat('!' . self::DATE_FORMAT, $value);
         $errors = DateTimeImmutable::getLastErrors();

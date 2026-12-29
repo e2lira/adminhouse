@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Authentication;
 
+use App\Database\StorableText;
 use Cake\Database\Connection;
 use Cake\Datasource\ConnectionManager;
 use Cake\Http\ServerRequest;
@@ -91,7 +92,7 @@ final class AuthEventLogger
      */
     private function clip(?string $text): ?string
     {
-        return $text === null || $text === '' ? null : mb_substr($text, 0, self::MAX_TEXT);
+        return $text === null || $text === '' ? null : mb_substr(StorableText::clean($text), 0, self::MAX_TEXT);
     }
 
     /**

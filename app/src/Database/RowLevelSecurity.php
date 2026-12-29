@@ -267,6 +267,9 @@ final class RowLevelSecurity
      *   reads the id from that row (no `currval`), so no sequence privilege is granted, as for the other scoped
      *   tables. This works because the writer also reads the row (write implies read).
      *
+     * The definer role is granted every command here. A new table should narrow that grant in its own migration to what
+     * the definer functions really use (see 20261226000001_HardenPayerTimesAndDefinerGrants).
+     *
      * @param string $table Table name.
      * @param string $readCode Permission code that guards reads, ends in `.view`, for example `units.view`.
      * @param string $writeCode Permission code that guards writes, does not end in `.view`, for example `units.manage`.

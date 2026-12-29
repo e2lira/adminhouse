@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\Test\TestCase\Controller;
 
 use App\Authorization\DevelopmentScopeStack;
+use App\Test\Support\ComparesResponsesTrait;
 use App\Test\Support\DatabaseTestCase;
 use App\Test\Support\SignsInTrait;
 use Cake\Core\Configure;
@@ -20,6 +21,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
  */
 class UnitsControllerTest extends DatabaseTestCase
 {
+    use ComparesResponsesTrait;
     use IntegrationTestTrait;
     use SignsInTrait;
 
@@ -194,7 +196,7 @@ class UnitsControllerTest extends DatabaseTestCase
 
         $this->assertResponseOk();
         $this->assertResponseContains('Residencial Norte');
-        $this->assertResponseContains('101');
+        $this->assertCount(1, $this->unitsShown('101'));
         $this->assertResponseContains('Torre 1');
         $this->assertResponseNotContains('999-B');
         if ($canWrite) {
@@ -212,7 +214,7 @@ class UnitsControllerTest extends DatabaseTestCase
         $this->get($this->base($this->devA));
 
         $this->assertResponseCode(403);
-        $this->assertResponseNotContains('101');
+        $this->assertCount(0, $this->unitsShown('101'));
     }
 
     public function testScreensUseTheDevelopmentsOwnLabels(): void
@@ -602,6 +604,9 @@ class UnitsControllerTest extends DatabaseTestCase
             'not a number' => [['lot_area_m2' => 'abc'], 'El valor debe ser un número.'],
             'blank number' => [['number' => '   '], 'Escribe un valor para «departamento».'],
             'long number' => [['number' => str_repeat('9', 51)], 'No puede tener más de 50 caracteres.'],
+            'NUL in the number' => [['number' => "1\0A"], 'No puede contener caracteres de control.'],
+            'bell in the number' => [['number' => "1\x07A"], 'No puede contener caracteres de control.'],
+            'number is not UTF-8' => [['number' => "1\xC3\x28"], 'No puede contener caracteres de control.'],
             'unknown type' => [['type' => 'castle'], 'Elige un tipo válido.'],
             'missing type' => [['type' => ''], 'Elige un tipo válido.'],
             'non-numeric section' => [['section_id' => 'abc'], 'Elige un valor válido para «torre».'],
@@ -823,7 +828,7 @@ class UnitsControllerTest extends DatabaseTestCase
         $this->get($this->base($this->devA));
 
         $this->assertResponseOk();
-        $this->assertResponseContains('101');
+        $this->assertCount(1, $this->unitsShown('101'));
         $this->assertResponseNotContains($this->base($this->devA) . '/add');
         $this->assertResponseNotContains('Nueva sección');
     }
@@ -1267,6 +1272,27 @@ class UnitsControllerTest extends DatabaseTestCase
         $this->post($this->base($this->devA) . '/sections', ['name' => '   ']);
 
         $this->assertFlashMessage('No se pudo guardar la sección: escribe un nombre.');
+        $this->assertSame(0, $this->sectionCount());
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function unstorableSectionNames(): array
+    {
+        return ['NUL' => ["To\0rre"], 'bell' => ["To\x07rre"], 'not UTF-8' => ["Torre \xC3\x28"]];
+    }
+
+    #[DataProvider('unstorableSectionNames')]
+    public function testASectionNameWithControlCharactersIsRefusedNotAServerError(string $name): void
+    {
+        $this->signInWith('administrator');
+        $this->enableCsrfToken();
+
+        $this->post($this->base($this->devA) . '/sections', ['name' => $name]);
+
+        $this->assertRedirect($this->base($this->devA));
+        $this->assertFlashMessage('No se pudo guardar la sección: el nombre no puede contener caracteres de control.');
         $this->assertSame(0, $this->sectionCount());
     }
 

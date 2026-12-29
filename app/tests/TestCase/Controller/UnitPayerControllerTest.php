@@ -216,8 +216,8 @@ class UnitPayerControllerTest extends DatabaseTestCase
         $this->get($this->base($this->devA));
 
         $this->assertResponseOk();
-        $this->assertResponseContains('101');
-        $this->assertResponseContains('102');
+        $this->assertCount(1, $this->unitsShown('101'));
+        $this->assertCount(1, $this->unitsShown('102'));
         $this->assertSame(0, $this->flags());
         $this->assertResponseNotContains('Pagador');
     }
@@ -239,7 +239,7 @@ class UnitPayerControllerTest extends DatabaseTestCase
 
         $this->get($this->base($this->devA));
         $this->assertSame(1, $this->flags());
-        $this->assertResponseNotContains('201');
+        $this->assertCount(0, $this->unitsShown('201'));
         $this->get($this->base($this->devB));
         $this->assertSame(0, $this->flags());
     }

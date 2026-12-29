@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\Test\TestCase\Database\Rls;
 
 use PDOException;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Throwable;
 
 /**
@@ -132,6 +133,34 @@ class RlsUnitPayerTest extends RlsTestCase
         $this->assertFalse((bool)$row[6]);
         $this->assertSame('p_unit_id bigint, p_payer text', $row[7]);
         $this->assertSame('void', $row[8]);
+    }
+
+    /**
+     * @return array<string, array{string}> Time zones far from UTC on both sides (POSIX signs are inverted).
+     */
+    public static function extremeTimeZones(): array
+    {
+        return ['UTC+14' => ['Etc/GMT-14'], 'UTC-12' => ['Etc/GMT+12']];
+    }
+
+    #[DataProvider('extremeTimeZones')]
+    public function testTheTimesOfAPayerChangeAreUtcWhateverTheSessionTimeZone(string $zone): void
+    {
+        $this->actAs($this->superUser);
+        $this->appDb()->execute("SET LOCAL TimeZone = '{$zone}'");
+        $this->assertSame([null, null], $this->setPayer($this->unitA, 'tenant'));
+        $this->commitSession();
+
+        // Seconds from the UTC wall clock: a session-local time would be hours away.
+        $skew = $this->db()->execute(
+            "SELECT abs(extract(epoch FROM h.changed_at - (clock_timestamp() AT TIME ZONE 'UTC'))),
+                    abs(extract(epoch FROM u.modified - (clock_timestamp() AT TIME ZONE 'UTC')))
+             FROM unit_payer_changes h JOIN units u ON u.id = h.unit_id
+             WHERE h.unit_id = ? AND h.payer = 'tenant'",
+            [$this->unitA],
+        )->fetch();
+        $this->assertLessThan(60, (float)$skew[0], 'changed_at');
+        $this->assertLessThan(60, (float)$skew[1], 'modified');
     }
 
     public function testTheSuperAdministratorAdministratorAndDataEntryChangeThePayerOfTheirUnits(): void

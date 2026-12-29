@@ -269,3 +269,8 @@
 | DU-6-CI | developments-units PR 6: make the role matrix test independent of the server collation (GitHub Actions run 51640029555). | DONE (pending CI) | build | Claude | 2026-12-25 |
 | DU-7 | developments-units PR 7: specs aligned with the confirmed decisions (design A9), missing scenario tests, limited re-verification (tasks 16.1 to 16.4). | DONE (pending review) | build | Claude | 2026-12-25 |
 | DU-ARCHIVE | Archive the developments-units change: main specs created, change folder moved, archive report. | DONE (pending review) | build | Claude | 2026-12-25 |
+| SEC-DU-1 | Security review fixes for developments-units PRs 4a to 5c: end date shape check, control characters and invalid UTF-8 in unit, section and development text, payer times in UTC, narrower definer grants (migration `20261226000001`), ADR-0005 residual risks. | DONE (pending review) | build | Claude | 2026-12-26 |
+| SEC-DU-1-R1 | Security review fixes, review round 1: development one-line inputs, tabs in the address, grant date shape check, unstorable usernames on sign-in and grant, trait and deployment notes. | DONE (pending review) | build | Claude | 2026-12-26 |
+| SEC-DU-1-R2 | Security review fixes, review round 2: grant username cleaned before it is trimmed, `StorableText` independent of php.ini. | DONE (pending review) | build | Claude | 2026-12-26 |
+| AUTH-HARDEN-1 | Harden sign-in before production: limit failed password attempts, second-factor limit per account, equal time for unknown usernames, NUL in the password. | TODO | build | Claude | 2026-12-26 |
+| TEST-FLAKY-201 | Compare unit numbers with the visible text of the page, not with the whole HTML (random digits of tokens and form names). | DONE (CI pending) | testing | Claude | 2026-12-29 |

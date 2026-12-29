@@ -613,6 +613,82 @@ class DevelopmentManagementControllerTest extends DatabaseTestCase
         $this->assertNotNull($this->row('Residencial Sur'));
     }
 
+    /**
+     * @return array<string, array{array<string, string>}>
+     */
+    public static function unstorableText(): array
+    {
+        return [
+            'NUL in the name' => [['name' => "Lomas\0Norte"]],
+            'address is not UTF-8' => [['address' => "Calle \xC3\x28"]],
+            'bell in the bank account' => [['bank_account' => "0123\x074567"]],
+        ];
+    }
+
+    /**
+     * @param array<string, string> $override Field with bytes the database cannot store.
+     */
+    #[DataProvider('unstorableText')]
+    public function testUnstorableTextOnAddIsAFieldErrorInSpanishNotA500(array $override): void
+    {
+        $this->signInSuper();
+        $this->enableCsrfToken();
+        $before = $this->countDevelopments();
+
+        $this->post('/developments/add', $override + $this->payload());
+
+        $this->assertResponseOk();
+        $this->assertResponseContains('No puede contener caracteres de control.');
+        $this->assertSame($before, $this->countDevelopments());
+    }
+
+    /**
+     * @param array<string, string> $override Field with bytes the database cannot store.
+     */
+    #[DataProvider('unstorableText')]
+    public function testUnstorableTextOnEditIsAFieldErrorInSpanishNotA500(array $override): void
+    {
+        $this->signInSuper();
+        $this->enableCsrfToken();
+
+        $this->post('/developments/' . $this->devB . '/edit', $override + $this->payload());
+
+        $this->assertResponseOk();
+        $this->assertResponseContains('No puede contener caracteres de control.');
+        $this->assertNotNull($this->row('Residencial Sur'));
+    }
+
+    public function testAnAddressOfSeveralLinesIsStored(): void
+    {
+        $this->signInSuper();
+        $this->enableCsrfToken();
+
+        $this->get('/developments/add');
+        $this->assertResponseContains('<textarea name="address"');
+        $this->post('/developments/add', $this->payload(['name' => 'Dos líneas', 'address' => "Calle 1\r\nColonia 2"]));
+
+        $this->assertRedirect('/developments');
+        $this->assertSame("Calle 1\r\nColonia 2", $this->row('Dos líneas')['address']);
+    }
+
+    public function testOnlyTheAddressIsATextareaOnAddAndEdit(): void
+    {
+        $this->signInSuper();
+
+        foreach (['/developments/add', '/developments/' . $this->devB . '/edit'] as $url) {
+            $this->get($url);
+
+            $this->assertResponseOk();
+            $body = (string)$this->_response->getBody();
+            $oneLine = ['name', 'section_label', 'number_label', 'timezone', 'phone', 'rfc', 'bank_name', 'bank_account'];
+            foreach ($oneLine as $field) {
+                $this->assertMatchesRegularExpression('/<input type="text" name="' . $field . '"/', $body, $url);
+            }
+            preg_match_all('/<textarea name="(\w+)"/', $body, $areas);
+            $this->assertSame(['address'], $areas[1], $url);
+        }
+    }
+
     // --- archive and unarchive --------------------------------------------------------------------------------
 
     private function archivedAt(int $id): mixed

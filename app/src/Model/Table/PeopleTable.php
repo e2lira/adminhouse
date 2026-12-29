@@ -33,6 +33,7 @@ use WeakMap;
  */
 class PeopleTable extends Table
 {
+    use RefusesControlCharactersTrait;
     use ScopedBulkOperationsTrait;
     use ScopedOperationTrait {
         save as private saveUnderScope;
@@ -134,15 +135,8 @@ class PeopleTable extends Table
         $validator->allowEmptyString('phone')->maxLength('phone', self::PHONE_MAX);
         $validator->allowEmptyString('rfc')->maxLength('rfc', self::RFC_MAX);
 
-        // Every field is one line of text: a control character (NUL, bell, a line break) or bytes that are not UTF-8
-        // would be an error from the database, not a field error.
-        foreach (['name', 'email', 'phone', 'rfc'] as $field) {
-            $validator->add($field, 'noControl', [
-                'rule' => fn(mixed $value): bool => !is_string($value)
-                    || (mb_check_encoding($value, 'UTF-8') && preg_match('/\p{Cc}/u', $value) !== 1),
-                'message' => 'The value contains characters that are not allowed.',
-            ]);
-        }
+        // Every field is one line of text.
+        $this->refuseControlCharacters($validator, ['name', 'email', 'phone', 'rfc']);
 
         return $validator;
     }

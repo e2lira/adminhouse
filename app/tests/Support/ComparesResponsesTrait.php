@@ -28,6 +28,18 @@ trait ComparesResponsesTrait
     }
 
     /**
+     * Texts of the page that are exactly this unit number. Searching the whole page instead also finds the random
+     * digits of the CSRF tokens and form names, so a short number would appear by chance.
+     *
+     * @param string $number Unit number, without quotes.
+     * @return list<\DOMNode>
+     */
+    private function unitsShown(string $number): array
+    {
+        return $this->htmlNodes("//body//text()[normalize-space()='" . $number . "']");
+    }
+
+    /**
      * What a response tells the client, minus what always differs between two requests: the requested address (the
      * not-found page echoes it), the CSRF token and form name of the layout, and the headers that carry a cookie, a
      * date or the length of a body that echoes the address.

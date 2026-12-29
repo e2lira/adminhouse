@@ -218,7 +218,8 @@ class OccupanciesController extends AppController
      */
     private function day(mixed $value): ?Date
     {
-        if (!is_string($value)) {
+        // The shape comes first: the parser throws on a NUL byte instead of returning false.
+        if (!is_string($value) || preg_match('/^\d{4}-\d{2}-\d{2}$/D', $value) !== 1) {
             return null;
         }
         $parsed = DateTimeImmutable::createFromFormat('!Y-m-d', $value);

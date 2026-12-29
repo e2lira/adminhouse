@@ -16,6 +16,7 @@ use DateTimeZone;
  */
 class DevelopmentsTable extends Table
 {
+    use RefusesControlCharactersTrait;
     use ScopedBulkOperationsTrait;
 
     /**
@@ -106,6 +107,11 @@ class DevelopmentsTable extends Table
         foreach (self::OPTIONAL_TEXT as $field => $max) {
             $validator->scalar($field)->maxLength($field, $max)->allowEmptyString($field);
         }
+
+        // Only the address holds several lines (and pasted tabs); every other text field is a name, a label or a number.
+        $text = array_keys(self::REQUIRED_TEXT + self::OPTIONAL_TEXT);
+        $this->refuseControlCharacters($validator, array_values(array_diff($text, ['address'])));
+        $this->refuseControlCharacters($validator, ['address'], multiline: true);
 
         return $validator;
     }

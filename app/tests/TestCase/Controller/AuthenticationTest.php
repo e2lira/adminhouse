@@ -4,18 +4,21 @@ declare(strict_types=1);
 namespace App\Test\TestCase\Controller;
 
 use App\Application;
+use App\Test\Support\ComparesResponsesTrait;
 use App\Test\Support\DatabaseTestCase;
 use Cake\Http\Response;
 use Cake\Http\ServerRequest;
 use Cake\Http\Session;
 use Cake\Routing\Router;
 use Cake\TestSuite\IntegrationTestTrait;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Password sign-in, sign-out and the "everything requires a session" rule.
  */
 class AuthenticationTest extends DatabaseTestCase
 {
+    use ComparesResponsesTrait;
     use IntegrationTestTrait;
 
     private const PASSWORD = 'correct horse battery';
@@ -113,6 +116,57 @@ class AuthenticationTest extends DatabaseTestCase
 
         $this->assertResponseOk();
         $this->assertResponseContains('Usuario o contraseña incorrectos');
+    }
+
+    /**
+     * @return array<string, array{string}> Names the database cannot store; `alice` exists.
+     */
+    public static function unstorableUsernames(): array
+    {
+        return ['NUL inside' => ["ali\0ce"], 'NUL after a real name' => ["alice\0x"], 'not UTF-8' => ["ali\xC3\x28ce"]];
+    }
+
+    #[DataProvider('unstorableUsernames')]
+    public function testAnUnstorableUsernameIsAnsweredLikeAnUnknownOne(string $username): void
+    {
+        $this->createUser('alice', self::PASSWORD);
+        $typed = '#(name="username"[^>]*?) value="[^"]*"#';
+
+        $this->post('/login', ['username' => 'nobody', 'password' => self::PASSWORD]);
+        [$status, $body, $headers] = $this->outcome();
+        $this->post('/login', ['username' => $username, 'password' => self::PASSWORD]);
+        [$otherStatus, $otherBody, $otherHeaders] = $this->outcome();
+
+        $this->assertSame(200, $otherStatus);
+        $this->assertSame([$status, $headers], [$otherStatus, $otherHeaders]);
+        $this->assertSame(preg_replace($typed, '$1', $body), preg_replace($typed, '$1', $otherBody));
+        $this->assertStringContainsString('Usuario o contraseña incorrectos', $otherBody);
+        $this->assertSame(2, $this->failedAttempts());
+        // The audit keeps what was typed, marked where it cannot be stored: never cut into another user's name.
+        $this->assertSame(
+            str_replace(["\0", "\xC3"], "\u{FFFD}", $username),
+            $this->db()->execute('SELECT username FROM auth_events ORDER BY id DESC LIMIT 1')->fetch()[0],
+        );
+        $this->get('/');
+        $this->assertRedirectContains('/login');
+    }
+
+    public function testAnUnstorableUserAgentDoesNotBreakTheAuditOfASignIn(): void
+    {
+        $this->createUser('alice', self::PASSWORD);
+        $this->configRequest(['headers' => ['User-Agent' => "Browser \xC3\x28"]]);
+
+        $this->post('/login', ['username' => 'alice', 'password' => 'not the password']);
+
+        $this->assertResponseOk();
+        $this->assertSame(1, $this->failedAttempts());
+        $this->assertSame("Browser \u{FFFD}(", $this->db()->execute('SELECT user_agent FROM auth_events')->fetch()[0]);
+    }
+
+    private function failedAttempts(): int
+    {
+        return (int)$this->db()->execute("SELECT COUNT(*) FROM auth_events WHERE event_type = 'password_failed'")
+            ->fetch()[0];
     }
 
     public function testDisabledUserCannotSignIn(): void
