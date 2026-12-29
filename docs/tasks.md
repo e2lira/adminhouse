@@ -273,3 +273,4 @@
 | SEC-DU-1-R1 | Security review fixes, review round 1: development one-line inputs, tabs in the address, grant date shape check, unstorable usernames on sign-in and grant, trait and deployment notes. | DONE (pending review) | build | Claude | 2026-12-26 |
 | SEC-DU-1-R2 | Security review fixes, review round 2: grant username cleaned before it is trimmed, `StorableText` independent of php.ini. | DONE (pending review) | build | Claude | 2026-12-26 |
 | AUTH-HARDEN-1 | Harden sign-in before production: limit failed password attempts, second-factor limit per account, equal time for unknown usernames, NUL in the password. | TODO | build | Claude | 2026-12-26 |
+| TEST-FLAKY-201 | Compare unit numbers with the visible text of the page, not with the whole HTML (random digits of tokens and form names). | DONE (CI pending) | testing | Claude | 2026-12-29 |

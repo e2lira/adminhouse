@@ -201,3 +201,5 @@
   - Correction to the first SEC-DU-1 record: a NUL byte in a unit number, section name or development text was not a 500. The PDO driver cut the value at the NUL and it was saved (302). Invalid UTF-8 was the 500.
 
 - [2026-12-26] Security fixes review round 2: RED 13 tests, 8 failures (one of them only the encoding of the new test file, corrected); GREEN `OK (13 tests, 73 assertions)`; full suite, run alone, `OK (2297 tests, 13934 assertions)`; phpcs clean on touched files. Not verified: GitHub Actions, any browser flow.
+
+- [2026-12-29] TEST-FLAKY-201: `UnitsControllerTest`, `UnitPayerControllerTest`, `OccupanciesControllerTest`: `OK (216 tests, 1230 assertions)`. Mutations: a list that leaks another development fails; "201" inside an attribute passes. The full suite was not rerun locally. The failing CI page is not available, so the cause is inferred from the rendered page.

@@ -27,6 +27,7 @@ Fixes four of the five low findings of the security review of developments-units
 - `vendor/bin/phpunit` (run alone, real PostgreSQL): `OK (2297 tests, 13934 assertions)`
 - `vendor/bin/phpcs`: clean on touched files
 - Migrations: applied, rolled back and re-applied on the test database (test and hand mutations)
+- First CI run: 1 of 2297 tests failed by chance (`UnitPayerControllerTest` looked for "201" in the whole page, random tokens included); fixed in the tests, the three affected classes give `OK (216 tests, 1230 assertions)`
 - Security review: this PR is the outcome of the review; two independent reviews of the fixes and a third one of the sign-in change found no critical; their points about this change are applied (the last two small fixes have tests but no further review)
 - Manual checks: none
 - Not verified: GitHub Actions, any browser flow, PostgreSQL versions other than the local one, the development database migration
